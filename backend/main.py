@@ -1,0 +1,67 @@
+"""
+FamAI Backend - FastAPI Application
+"""
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from loguru import logger
+
+from app.core.config import settings
+from app.api.v1 import router as api_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan events."""
+    # Startup
+    logger.info("Starting FamAI Backend...")
+    logger.info(f"Environment: {settings.APP_ENV}")
+
+    # Initialize database connection
+    from app.db.mongodb import connect_to_mongo, close_mongo_connection
+    await connect_to_mongo()
+
+    yield
+
+    # Shutdown
+    logger.info("Shutting down FamAI Backend...")
+    await close_mongo_connection()
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    description="Personal CRM with AI Assistant",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    lifespan=lifespan,
+)
+
+# CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include API router
+app.include_router(api_router, prefix="/api/v1")
+
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint."""
+    return {"status": "healthy", "service": "famai-backend"}
+
+
+@app.get("/")
+async def root():
+    """Root endpoint."""
+    return {
+        "name": settings.APP_NAME,
+        "version": "1.0.0",
+        "docs": "/docs",
+    }

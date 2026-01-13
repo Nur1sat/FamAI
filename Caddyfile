@@ -1,0 +1,110 @@
+# ===========================================
+# FamAI Caddy Configuration
+# ===========================================
+
+{
+    # Email for Let's Encrypt SSL
+    email admin@famai.example.com
+    
+    # Staging for testing (remove in production)
+    # acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+# ===========================================
+# Main App (Frontend)
+# ===========================================
+famai.example.com {
+    # Compression
+    encode gzip zstd
+    
+    # Security headers
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy strict-origin-when-cross-origin
+        Permissions-Policy "geolocation=(self), microphone=(self)"
+        -Server
+    }
+    
+    # PWA headers
+    header /manifest.json {
+        Content-Type application/manifest+json
+        Cache-Control "public, max-age=86400"
+    }
+    
+    header /sw.js {
+        Content-Type application/javascript
+        Cache-Control "no-cache"
+    }
+    
+    # Reverse proxy to frontend
+    reverse_proxy frontend:3000
+    
+    # Logging
+    log {
+        output file /var/log/caddy/frontend.log
+        format json
+    }
+}
+
+# ===========================================
+# API (Backend)
+# ===========================================
+api.famai.example.com {
+    # Compression
+    encode gzip zstd
+    
+    # Security headers
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        -Server
+    }
+    
+    # CORS handled by FastAPI
+    
+    # WebSocket support
+    @websocket {
+        header Connection *Upgrade*
+        header Upgrade websocket
+    }
+    
+    # Reverse proxy
+    reverse_proxy backend:8000 {
+        # WebSocket
+        header_up Connection {http.request.header.Connection}
+        header_up Upgrade {http.request.header.Upgrade}
+        
+        # Real IP
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+    
+    # Logging
+    log {
+        output file /var/log/caddy/api.log
+        format json
+    }
+}
+
+# ===========================================
+# WhatsApp (Evolution API)
+# ===========================================
+wa.famai.example.com {
+    # Security headers
+    header {
+        X-Content-Type-Options nosniff
+        -Server
+    }
+    
+    # Reverse proxy to Evolution API
+    reverse_proxy evolution:8080
+    
+    # Logging
+    log {
+        output file /var/log/caddy/whatsapp.log
+        format json
+    }
+}

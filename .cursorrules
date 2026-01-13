@@ -1,0 +1,529 @@
+# FamAI Project Rules
+
+## Project Overview
+Personal CRM with AI Assistant, WhatsApp integration, PWA support.
+
+## Tech Stack
+- Backend: FastAPI (Python 3.12+)
+- Frontend: Next.js 16 (App Router вместо middlware тут используеться proxy.ts)
+- Database: MongoDB 7
+- Cache: Redis 7
+- UI: shadcn/ui + Tailwind CSS
+- WhatsApp: Evolution API v2
+- Voice Calls: Zvonok API
+- AI: OpenAI GPT-5.2
+- Proxy: Caddy
+- Container: Docker Compose
+
+## Code Style Rules
+
+### General
+- Max 500 lines per file
+- Use English for code, Russian for UI text
+- Follow DRY, KISS, SOLID principles
+- No magic numbers - use constants
+- Descriptive variable names
+- Never use mockdata
+
+### File Structure
+```
+# Backend file example
+# app/services/contact_service.py (max 500 lines)
+
+# If > 500 lines, split:
+# app/services/contact/
+#   __init__.py
+#   crud.py
+#   warmth.py
+#   import_export.py
+```
+
+### Python (Backend)
+```python
+# Use type hints always
+async def get_contact(contact_id: str, user_id: str) -> Contact | None:
+    pass
+
+# Pydantic models for validation
+class ContactCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    phone: str = Field(..., pattern=r"^\+[1-9]\d{1,14}$")
+    tags: list[str] = Field(default_factory=list)
+
+# Dependency injection
+async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
+    pass
+
+# Repository pattern for DB
+class ContactRepository:
+    def __init__(self, db: AsyncIOMotorDatabase):
+        self.collection = db.contacts
+    
+    async def find_by_id(self, id: str) -> dict | None:
+        return await self.collection.find_one({"_id": ObjectId(id)})
+
+# Service layer for business logic
+class ContactService:
+    def __init__(self, repo: ContactRepository, ai: AIService):
+        self.repo = repo
+        self.ai = ai
+```
+
+### TypeScript (Frontend)
+```typescript
+// Use strict types
+interface Contact {
+  id: string
+  name: string
+  phone: string
+  tags: string[]
+  warmth: WarmthStatus
+}
+
+// Prefer const assertions
+const WARMTH_COLORS = {
+  green: 'bg-green-500',
+  yellow: 'bg-yellow-500',
+  red: 'bg-red-500',
+} as const
+
+// Use React Query for data fetching
+const { data, isLoading } = useQuery({
+  queryKey: ['contacts', filters],
+  queryFn: () => api.contacts.list(filters),
+})
+
+// Zustand for global state
+const useContactStore = create<ContactStore>((set) => ({
+  selectedId: null,
+  setSelected: (id) => set({ selectedId: id }),
+}))
+
+// Component props with interface
+interface ContactCardProps {
+  contact: Contact
+  onEdit: (id: string) => void
+  onDelete: (id: string) => void
+}
+
+export function ContactCard({ contact, onEdit, onDelete }: ContactCardProps) {
+  return (...)
+}
+```
+
+## Database Rules
+
+### Always Use Indexes
+```javascript
+// Before any query pattern, ensure index exists
+db.contacts.createIndex({ "user_id": 1, "phone": 1 })
+```
+
+### Pagination Required
+```python
+# NEVER fetch all documents
+# BAD
+contacts = await collection.find({}).to_list(None)
+
+# GOOD
+contacts = await collection.find({}).skip(skip).limit(limit).to_list(limit)
+total = await collection.count_documents(filter)
+```
+
+### Use count_documents, not len()
+```python
+# BAD
+total = len(await collection.find({}).to_list(None))
+
+# GOOD
+total = await collection.count_documents({"user_id": user_id})
+```
+
+### Projection for Performance
+```python
+# Only fetch needed fields
+await collection.find(
+    {"user_id": user_id},
+    {"name": 1, "phone": 1, "warmth.status": 1}
+).to_list(limit)
+```
+
+## API Rules
+
+### Response Format
+```python
+# Success
+{"success": True, "data": {...}, "meta": {"page": 1, "total": 100}}
+
+# Error
+{"success": False, "error": {"code": "NOT_FOUND", "message": "..."}}
+```
+
+### Pagination Params
+```python
+@router.get("/contacts")
+async def list_contacts(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    sort: str = Query("name"),
+    order: str = Query("asc", pattern="^(asc|desc)$"),
+):
+    skip = (page - 1) * per_page
+    ...
+```
+
+### Error Handling
+```python
+from fastapi import HTTPException
+
+async def get_contact(id: str):
+    contact = await repo.find_by_id(id)
+    if not contact:
+        raise HTTPException(404, detail="Contact not found")
+    return contact
+```
+
+## Component Rules
+
+### Use shadcn Components
+```tsx
+// ALWAYS use shadcn components from @/components/ui
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { DataTable } from "@/components/ui/data-table"
+
+// Available components (MUST use these):
+// accordion, alert, alert-dialog, avatar, badge, breadcrumb
+// button, button-group, calendar, card, carousel, chart
+// checkbox, collapsible, command, context-menu, dialog
+// drawer, dropdown-menu, empty, field, form, hover-card
+// input, input-group, input-otp, item, kbd, label, menubar
+// navigation-menu, pagination, popover, progress, radio-group
+// resizable, scroll-area, select, separator, sheet, sidebar
+// skeleton, slider, sonner, spinner, switch, table, tabs
+// textarea, toggle, toggle-group, tooltip
+```
+
+### Responsive Design
+```tsx
+// Mobile-first approach
+<div className="
+  grid 
+  grid-cols-1      // Mobile: 1 column
+  sm:grid-cols-2   // Tablet: 2 columns
+  lg:grid-cols-3   // Desktop: 3 columns
+  xl:grid-cols-4   // Large: 4 columns
+  gap-4
+">
+  {contacts.map(c => <ContactCard key={c.id} contact={c} />)}
+</div>
+
+// Hide/show based on screen
+<Sidebar className="hidden md:flex" />
+<MobileNav className="flex md:hidden" />
+```
+
+### Loading States
+```tsx
+// Always show loading state
+if (isLoading) {
+  return <Skeleton className="h-[200px] w-full" />
+}
+
+// Empty state
+if (!data?.length) {
+  return <Empty icon={Users} message="Нет контактов" />
+}
+```
+
+## Module Structure
+
+### Backend Module
+```
+app/api/v1/contacts.py      # Routes only (thin)
+app/services/contact_service.py  # Business logic
+app/models/contact.py       # Pydantic models
+app/db/repositories/contact_repo.py  # DB access
+```
+
+### Frontend Module
+```
+src/app/(dashboard)/contacts/
+  page.tsx                  # Page component
+  loading.tsx               # Loading UI
+  error.tsx                 # Error UI
+
+src/components/contacts/
+  contact-card.tsx          # Card component
+  contact-list.tsx          # List with virtualization
+  contact-form.tsx          # Create/Edit form
+  contact-filters.tsx       # Filter panel
+
+src/hooks/
+  use-contacts.ts           # React Query hooks
+
+src/types/
+  contact.ts                # TypeScript types
+```
+
+## AI Integration Rules
+
+### Message Analysis
+```python
+async def analyze_message(message: str, contact_id: str) -> Analysis:
+    # 1. Check SOS triggers first (critical)
+    if await sos_detector.check(message):
+        await notify_owner_immediately(contact_id, message)
+        return Analysis(sos_detected=True, block_auto_reply=True)
+    
+    # 2. Check fraud patterns
+    if await fraud_detector.check(message):
+        return Analysis(fraud_suspected=True)
+    
+    # 3. Regular analysis
+    return await ai_analyzer.analyze(message)
+```
+
+### Style Learning
+```python
+# Analyze last 100-200 messages for style
+async def learn_style(contact_id: str) -> StyleProfile:
+    messages = await message_repo.find_by_contact(
+        contact_id, 
+        is_from_me=True, 
+        limit=200
+    )
+    return await style_learner.analyze(messages)
+```
+
+## Security Rules
+
+### Never Store Plain Passwords
+```python
+from passlib.context import CryptContext
+pwd_context = CryptContext(schemes=["bcrypt"])
+
+hashed = pwd_context.hash(password)
+verified = pwd_context.verify(password, hashed)
+```
+
+### Validate All Inputs
+```python
+class ContactCreate(BaseModel):
+    phone: str = Field(..., pattern=r"^\+[1-9]\d{1,14}$")
+    
+    @field_validator('phone')
+    @classmethod
+    def validate_phone(cls, v):
+        # Additional validation
+        return v
+```
+
+### User Isolation
+```python
+# ALWAYS filter by user_id
+await collection.find({"user_id": current_user.id, ...})
+```
+
+## WebSocket Rules
+
+```python
+# Backend
+@router.websocket("/ws")
+async def websocket_endpoint(ws: WebSocket, user: User = Depends(get_ws_user)):
+    await manager.connect(ws, user.id)
+    try:
+        while True:
+            data = await ws.receive_json()
+            await process_message(data, user.id)
+    except WebSocketDisconnect:
+        manager.disconnect(user.id)
+```
+
+```typescript
+// Frontend
+const { sendMessage, lastMessage, readyState } = useWebSocket(
+  `${WS_URL}/ws?token=${token}`,
+  {
+    shouldReconnect: () => true,
+    reconnectAttempts: 10,
+    reconnectInterval: 3000,
+  }
+)
+```
+
+## Testing Rules
+
+### Backend Tests
+```python
+# tests/test_contacts.py
+@pytest.mark.asyncio
+async def test_create_contact(client: AsyncClient, auth_headers):
+    response = await client.post(
+        "/api/v1/contacts",
+        json={"name": "Test", "phone": "+77771234567"},
+        headers=auth_headers
+    )
+    assert response.status_code == 201
+    assert response.json()["data"]["name"] == "Test"
+```
+
+### Frontend Tests
+```typescript
+// __tests__/contact-card.test.tsx
+import { render, screen } from '@testing-library/react'
+import { ContactCard } from '@/components/contacts/contact-card'
+
+test('renders contact name', () => {
+  render(<ContactCard contact={mockContact} />)
+  expect(screen.getByText('John Doe')).toBeInTheDocument()
+})
+```
+
+## PWA Rules
+
+### Service Worker
+```javascript
+// public/sw.js
+const CACHE_NAME = 'famai-v1'
+const STATIC_ASSETS = ['/offline.html', '/icons/icon-192.png']
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(STATIC_ASSETS)))
+})
+
+self.addEventListener('fetch', (e) => {
+  e.respondWith(
+    caches.match(e.request).then(r => r || fetch(e.request))
+  )
+})
+```
+
+### Install Prompt
+```typescript
+import { useRegisterSW } from 'virtual:pwa-register/react'
+import PWAInstall from '@pwa-install/react'
+
+export function InstallPrompt() {
+  return <PWAInstall manifest-url="/manifest.json" />
+}
+```
+
+## Git Commit Rules
+
+```
+feat: add contact warmth indicator
+fix: pagination not working on mobile
+refactor: split contact service into modules
+docs: update API documentation
+style: format code with prettier
+test: add contact CRUD tests
+chore: update dependencies
+```
+
+## Performance Rules
+
+### Virtualization for Long Lists
+```tsx
+import { useVirtualizer } from '@tanstack/react-virtual'
+
+function ContactList({ contacts }) {
+  const parentRef = useRef<HTMLDivElement>(null)
+  const virtualizer = useVirtualizer({
+    count: contacts.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 72,
+  })
+  
+  return (
+    <ScrollArea ref={parentRef}>
+      {virtualizer.getVirtualItems().map(item => (
+        <ContactCard key={item.key} contact={contacts[item.index]} />
+      ))}
+    </ScrollArea>
+  )
+}
+```
+
+### Debounce Search
+```typescript
+const [search, setSearch] = useState('')
+const debouncedSearch = useDebounce(search, 300)
+
+useEffect(() => {
+  if (debouncedSearch) {
+    fetchContacts({ search: debouncedSearch })
+  }
+}, [debouncedSearch])
+```
+
+## Environment Config
+
+```env
+# Required variables
+MONGODB_URL=
+REDIS_URL=
+JWT_SECRET=
+OPENAI_API_KEY=
+EVOLUTION_API_URL=
+EVOLUTION_API_KEY=
+
+# Optional
+ZVONOK_API_KEY=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+```
+
+## Docker Rules
+
+```dockerfile
+# Backend Dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# Frontend Dockerfile
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
+CMD ["node", "server.js"]
+```
+
+## Forbidden Patterns
+
+```python
+# NEVER do this:
+await collection.find({}).to_list(None)  # No limit
+len(await collection.find({}).to_list(None))  # Use count_documents
+time.sleep()  # Use asyncio.sleep
+print()  # Use logging
+```
+
+```typescript
+// NEVER do this:
+any  // Use proper types
+// @ts-ignore  // Fix the type error
+console.log  // Use proper logging
+fetch()  // Use api client
+```
+
+## Reference Docs
+- FastAPI: https://fastapi.tiangolo.com
+- Next.js: https://nextjs.org/docs
+- shadcn/ui: https://ui.shadcn.com
+- Evolution API: https://doc.evolution-api.com
+- MongoDB: https://www.mongodb.com/docs
+- Tailwind CSS: https://tailwindcss.com/docs
