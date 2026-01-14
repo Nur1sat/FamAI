@@ -1,44 +1,13 @@
 /**
- * Статус "теплоты" контакта
+ * Contact types for FamAI
  */
-export type WarmthStatus = "green" | "yellow" | "red"
 
-/**
- * Уровень близости
- */
-export type Closeness = "close" | "known" | "distant"
-
-/**
- * Тип отношений
- */
-export type RelationshipType =
-  | "family"
-  | "friend"
-  | "colleague"
-  | "client"
-  | "business"
-  | "acquaintance"
-  | "other"
-
-/**
- * Стиль общения
- */
-export type CommunicationStyle = "formal" | "business" | "warm" | "friendly" | "casual"
-
-/**
- * Режим автоответа
- */
-export type AutoReplyMode = "off" | "prompter" | "auto"
-
-/**
- * Теплота контакта
- */
-export interface Warmth {
-  score: number
-  status: WarmthStatus
-  last_interaction: string | null
-  days_inactive?: number
-}
+// Status types
+export type WarmthStatus = 'green' | 'yellow' | 'red'
+export type Closeness = 'close' | 'known' | 'distant'
+export type RelationshipType = 'family' | 'friend' | 'colleague' | 'client' | 'business' | 'acquaintance' | 'other'
+export type CommunicationStyle = 'formal' | 'business' | 'warm' | 'friendly' | 'casual'
+export type AutoReplyMode = 'off' | 'prompter' | 'auto'
 
 /**
  * День рождения
@@ -68,11 +37,13 @@ export interface FamilyStatus {
 }
 
 /**
- * Настройки автоответа
+ * Теплота контакта
  */
-export interface AutoReplySettings {
-  enabled: boolean
-  mode: AutoReplyMode
+export interface Warmth {
+  score: number
+  status: WarmthStatus
+  last_interaction: string | null
+  days_inactive?: number
 }
 
 /**
@@ -80,11 +51,19 @@ export interface AutoReplySettings {
  */
 export interface Debt {
   id: string
-  type: "owes_me" | "i_owe"
+  type: 'owes_me' | 'i_owe'
   amount: number
   currency: string
   description?: string
   date: string
+}
+
+/**
+ * Настройки автоответа
+ */
+export interface AutoReply {
+  enabled: boolean
+  mode: AutoReplyMode
 }
 
 /**
@@ -102,28 +81,31 @@ export interface AILearnedStyle {
  */
 export interface Contact {
   id: string
+  user_id: string
   name: string
   phone: string
   whatsapp_id?: string
   avatar_url?: string
   tags: string[]
-  relationship_type?: RelationshipType
-  closeness?: Closeness
+  relationship_type: RelationshipType
+  closeness: Closeness
   birthday?: Birthday
-  interests?: string[]
+  interests: string[]
   social_status?: string
   occupation?: string
   location?: Location
   family_status?: FamilyStatus
   health_notes?: string
   communication_style?: CommunicationStyle
-  taboo_topics?: string[]
+  taboo_topics: string[]
   warmth: Warmth
-  debts?: Debt[]
-  auto_reply?: AutoReplySettings
+  debts: Debt[]
+  auto_reply: AutoReply
   ai_learned_style?: AILearnedStyle
-  is_paused?: boolean
-  pause_until?: string | null
+  is_fraud: boolean
+  fraud_suspicion: boolean
+  is_paused: boolean
+  pause_until?: string
   notes?: string
   created_at: string
   updated_at: string
@@ -161,7 +143,7 @@ export interface ContactCreate {
   health_notes?: string
   communication_style?: CommunicationStyle
   taboo_topics?: string[]
-  auto_reply?: AutoReplySettings
+  auto_reply?: AutoReply
   notes?: string
 }
 
@@ -187,6 +169,21 @@ export interface ContactFilters {
  * Параметры сортировки
  */
 export interface ContactSort {
-  field: "name" | "warmth" | "last_interaction" | "created_at"
-  order: "asc" | "desc"
+  field: 'name' | 'warmth' | 'last_interaction' | 'created_at'
+  order: 'asc' | 'desc'
+}
+
+/**
+ * Cold contact for dashboard widget
+ */
+export interface ColdContact {
+  id: string
+  name: string
+  avatar_url?: string
+  warmth: {
+    status: WarmthStatus
+    days_inactive: number
+    last_interaction: string
+  }
+  suggestion?: string
 }

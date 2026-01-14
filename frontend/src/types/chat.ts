@@ -1,36 +1,17 @@
 /**
- * Статус сообщения
+ * Chat & Message types for FamAI
  */
-export type MessageStatus = "sending" | "sent" | "delivered" | "read" | "failed"
 
-/**
- * Тип медиа
- */
-export type MediaType = "image" | "video" | "audio" | "document" | "sticker" | "location"
-
-/**
- * Сообщение
- */
-export interface Message {
-  id: string
-  chat_id: string
-  text: string
-  is_from_me: boolean
-  status: MessageStatus
-  timestamp: string
-  media?: MessageMedia
-  reply_to?: string
-  is_ai_generated?: boolean
-  ai_model?: string
-  reactions?: MessageReaction[]
-  deleted?: boolean
-}
+// Status types
+export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed'
+export type MessageType = 'text' | 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker' | 'location'
+export type ChatType = 'individual' | 'group'
 
 /**
  * Медиа в сообщении
  */
 export interface MessageMedia {
-  type: MediaType
+  type: MessageType
   url: string
   thumbnail_url?: string
   mime_type?: string
@@ -39,6 +20,7 @@ export interface MessageMedia {
   duration?: number
   width?: number
   height?: number
+  transcription?: string
 }
 
 /**
@@ -51,20 +33,76 @@ export interface MessageReaction {
 }
 
 /**
+ * AI анализ сообщения
+ */
+export interface AIAnalysis {
+  sentiment: 'positive' | 'negative' | 'neutral'
+  intent: string
+  sos_detected: boolean
+  extracted_data?: {
+    mentions_debt?: boolean
+    mentions_event?: boolean
+    event_date?: string
+  }
+}
+
+/**
+ * Сообщение
+ */
+export interface Message {
+  id: string
+  user_id?: string
+  chat_id: string
+  contact_id?: string
+  whatsapp_message_id?: string
+  text?: string
+  content?: string
+  type?: MessageType
+  is_from_me: boolean
+  status?: MessageStatus
+  is_read?: boolean
+  timestamp: string
+  media?: MessageMedia
+  reply_to?: string
+  is_ai_generated?: boolean
+  ai_model?: string
+  ai_analysis?: AIAnalysis
+  reactions?: MessageReaction[]
+  deleted?: boolean
+  created_at?: string
+}
+
+/**
+ * Последнее сообщение (для списка чатов)
+ */
+export interface LastMessage {
+  content: string
+  text?: string
+  timestamp: string
+  is_from_me: boolean
+}
+
+/**
  * Чат
  */
 export interface Chat {
   id: string
+  user_id?: string
   contact_id: string
-  contact_name: string
-  contact_phone: string
+  whatsapp_chat_id?: string
+  type?: ChatType
+  name?: string
+  contact_name?: string
+  contact_phone?: string
   contact_avatar?: string
-  last_message?: Message
+  last_message?: LastMessage | Message
   unread_count: number
   is_pinned: boolean
   is_muted: boolean
-  is_archived: boolean
-  auto_reply_enabled: boolean
+  is_archived?: boolean
+  auto_reply_enabled?: boolean
+  ai_summary?: string
+  created_at?: string
   updated_at: string
 }
 
@@ -74,15 +112,18 @@ export interface Chat {
 export interface ChatListItem {
   id: string
   contact_id: string
-  contact_name: string
-  contact_phone: string
+  contact_name?: string
+  name?: string
+  contact_phone?: string
   contact_avatar?: string
+  avatar_url?: string
+  last_message?: LastMessage
   last_message_text?: string
   last_message_time?: string
   last_message_is_from_me?: boolean
   unread_count: number
   is_pinned: boolean
-  is_muted: boolean
+  is_muted?: boolean
 }
 
 /**
@@ -93,7 +134,7 @@ export interface SendMessageParams {
   text: string
   reply_to?: string
   media?: {
-    type: MediaType
+    type: MessageType
     url: string
     file_name?: string
   }
