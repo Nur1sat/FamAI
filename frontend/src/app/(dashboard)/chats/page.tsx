@@ -3,10 +3,10 @@
 import { MessageSquare } from "lucide-react"
 
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
 import { ChatListItemCard } from "@/components/chats/chat-list-item"
 import { ChatSearch } from "@/components/chats/chat-search"
 import { useChatStore } from "@/stores/chat-store"
+import { EmptyMessages } from "@/components/common"
 import type { ChatListItem } from "@/types"
 
 // Sample chats for development
@@ -96,9 +96,10 @@ export default function ChatsPage() {
     .filter((chat) => {
       if (filters.search) {
         const search = filters.search.toLowerCase()
+        // FIX: Добавлена проверка на существование contact_name через (chat.contact_name || '')
         if (
-          !chat.contact_name.toLowerCase().includes(search) &&
-          !chat.last_message_text?.toLowerCase().includes(search)
+          !(chat.contact_name || '').toLowerCase().includes(search) &&
+          !(chat.last_message_text || '').toLowerCase().includes(search)
         ) {
           return false
         }
@@ -133,7 +134,7 @@ export default function ChatsPage() {
 
       {/* Chats List */}
       {filteredChats.length === 0 ? (
-        <EmptyState hasFilters={!!(filters.search || filters.unread_only)} />
+        <EmptyMessages />
       ) : (
         <ScrollArea className="flex-1">
           <div className="space-y-1 p-3 pt-0">
@@ -150,40 +151,6 @@ export default function ChatsPage() {
           </div>
         </ScrollArea>
       )}
-    </div>
-  )
-}
-
-function EmptyState({ hasFilters }: { hasFilters: boolean }) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center p-8">
-      <div className="flex size-16 items-center justify-center rounded-full bg-muted">
-        <MessageSquare className="size-8 text-muted-foreground" />
-      </div>
-      <h3 className="mt-4 text-lg font-semibold">
-        {hasFilters ? "Ничего не найдено" : "Нет чатов"}
-      </h3>
-      <p className="mt-1 text-center text-sm text-muted-foreground">
-        {hasFilters
-          ? "Попробуйте изменить критерии поиска"
-          : "Начните общение с контактами"}
-      </p>
-    </div>
-  )
-}
-
-function ChatsLoading() {
-  return (
-    <div className="space-y-2 p-3">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="flex items-center gap-3 rounded-lg p-2">
-          <Skeleton className="size-12 rounded-full" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-3 w-48" />
-          </div>
-        </div>
-      ))}
     </div>
   )
 }

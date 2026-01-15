@@ -1,31 +1,44 @@
 "use client"
 
-import { Bot } from "lucide-react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useRouter } from "next/navigation"
+import { AIChat } from "@/components/ai"
+import { useAIChat } from "@/hooks/use-ai"
 
 export default function AIAssistantPage() {
+  const router = useRouter()
+  const { messages, sendMessage, clearHistory, isLoading } = useAIChat()
+
+  const handleContactClick = (contactId: string) => {
+    router.push(`/contacts/${contactId}`)
+  }
+
+  const handleGiftClick = (giftId: string) => {
+    // TODO: Navigate to gift details or contact page
+    console.log("Gift clicked:", giftId)
+  }
+
   return (
-    <div className="container mx-auto max-w-4xl py-8">
-      <Card className="border-dashed">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/20 to-purple-500/20">
-            <Bot className="size-8 text-violet-500" />
-          </div>
-          <CardTitle className="text-2xl">AI Ассистент</CardTitle>
-          <CardDescription>
-            Эта страница находится в разработке (Frontend 2 Sprint 5)
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-center text-sm text-muted-foreground">
-          <p>Здесь будет:</p>
-          <ul className="mt-2 space-y-1">
-            <li>• Чат с AI помощником</li>
-            <li>• Генерация сообщений</li>
-            <li>• Анализ переписки</li>
-            <li>• Умные подсказки</li>
-          </ul>
-        </CardContent>
-      </Card>
+    <div className="flex h-[calc(100vh-3.5rem-4rem)] flex-col md:h-[calc(100vh-3.5rem)]">
+      <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
+        <div>
+          <h1 className="text-2xl font-bold">AI Ассистент</h1>
+          <p className="text-muted-foreground">
+            Получите помощь в управлении контактами, подборе подарков и анализе общения
+          </p>
+        </div>
+
+        <div className="flex flex-1">
+          <AIChat
+            messages={messages}
+            onSendMessage={sendMessage}
+            onClearHistory={clearHistory}
+            isLoading={isLoading}
+            onContactClick={handleContactClick}
+            onGiftClick={handleGiftClick}
+            className="h-full"
+          />
+        </div>
+      </div>
     </div>
   )
 }

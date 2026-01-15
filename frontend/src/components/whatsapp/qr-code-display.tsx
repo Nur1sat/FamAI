@@ -29,6 +29,13 @@ export function QRCodeDisplay({
   // Generate QR code image
   useEffect(() => {
     if (qrData) {
+      // Если qrData уже base64 изображение (от Evolution API)
+      if (qrData.startsWith("data:image/")) {
+        setQrImage(qrData)
+        return
+      }
+      
+      // Иначе генерируем QR-код из строки (для мок-данных)
       QRCode.toDataURL(qrData, {
         width: 256,
         margin: 2,

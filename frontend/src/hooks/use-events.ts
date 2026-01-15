@@ -27,9 +27,79 @@ interface UseEventsReturn {
 }
 
 export function useEvents(options?: UseEventsOptions): UseEventsReturn {
-  const [events, setEvents] = useState<Event[]>([])
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<Error | null>(null)
+  // TODO: Fetch from API
+  const mockEvents: Event[] = [
+    {
+      id: '1',
+      user_id: '1',
+      type: 'meeting',
+      title: 'Встреча с клиентом',
+      description: 'Обсуждение проекта',
+      date: new Date().toISOString(),
+      time: '14:00',
+      is_recurring: false,
+      reminders: [],
+      created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      updated_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      id: '2',
+      user_id: '1',
+      contact_id: 'c2',
+      type: 'birthday',
+      title: 'День рождения Саши',
+      date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      is_recurring: true,
+      recurrence: { frequency: 'yearly', interval: 1 },
+      reminders: [{ days_before: 7, sent: false }],
+      created_at: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+      updated_at: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      id: '3',
+      user_id: '1',
+      type: 'reminder',
+      title: 'Дедлайн проекта',
+      description: 'Сдать финальную версию',
+      date: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+      time: '18:00',
+      is_recurring: false,
+      reminders: [{ days_before: 1, sent: false }, { hours_before: 2, sent: false }],
+      created_at: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+      updated_at: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      id: '4',
+      user_id: '1',
+      contact_id: 'c1',
+      type: 'birthday',
+      title: 'День рождения Мамы',
+      date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+      is_recurring: true,
+      recurrence: { frequency: 'yearly', interval: 1 },
+      reminders: [{ days_before: 14, sent: false }],
+      gift_suggestions: [
+        { name: 'Букет цветов', price_range: '2000-5000', reason: 'Классический подарок' },
+      ],
+      created_at: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
+      updated_at: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+  ]
+
+  // Фильтрация по датам, если указаны
+  let filteredEvents = mockEvents
+  if (options?.startDate || options?.endDate) {
+    filteredEvents = mockEvents.filter((event) => {
+      const eventDate = new Date(event.date)
+      if (options.startDate && eventDate < options.startDate) return false
+      if (options.endDate && eventDate > options.endDate) return false
+      return true
+    })
+  }
+
+  const [events] = useState<Event[]>(filteredEvents)
+  const [isLoading] = useState(false)
+  const [error] = useState<Error | null>(null)
 
   const refetch = useCallback(() => {
     // TODO: Fetch from API
@@ -101,8 +171,44 @@ export function useUpcomingEvents(): {
   error: Error | null
 } {
   // TODO: Fetch from API
+  const mockData: UpcomingEventsData = {
+    today: [
+      {
+        id: '1',
+        type: 'meeting',
+        title: 'Встреча с клиентом',
+        date: new Date().toISOString(),
+        time: '14:00',
+        contact: {
+          id: 'c1',
+          name: 'Арман Казыбек',
+        },
+      },
+    ],
+    tomorrow: [
+      {
+        id: '2',
+        type: 'birthday',
+        title: 'День рождения Саши',
+        date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        contact: {
+          id: 'c2',
+          name: 'Саша',
+        },
+      },
+    ],
+    this_week: [
+      {
+        id: '3',
+        type: 'reminder',
+        title: 'Дедлайн проекта',
+        date: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+  }
+  
   return {
-    data: null,
+    data: mockData,
     isLoading: false,
     error: null,
   }
@@ -114,8 +220,25 @@ export function useBirthdays(): {
   error: Error | null
 } {
   // TODO: Fetch from API
+  const mockData: UpcomingBirthday[] = [
+    {
+      contact_id: 'c1',
+      name: 'Мама',
+      birthday: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+      days_until: 3,
+      age_will_be: 55,
+    },
+    {
+      contact_id: 'c2',
+      name: 'Саша',
+      birthday: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(),
+      days_until: 1,
+      age_will_be: 25,
+    },
+  ]
+  
   return {
-    data: [],
+    data: mockData,
     isLoading: false,
     error: null,
   }

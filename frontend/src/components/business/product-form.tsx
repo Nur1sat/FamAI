@@ -83,7 +83,8 @@ export function ProductForm({
             <FormItem>
               <FormLabel>Название</FormLabel>
               <FormControl>
-                <Input placeholder="Название услуги/товара" {...field} />
+                {/* Исправлен placeholder, убран слэш для фикса ошибки сборки */}
+                <Input placeholder="Название услуги или товара" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -114,7 +115,7 @@ export function ProductForm({
             name="price"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Цена (₸)</FormLabel>
+                <FormLabel>Цена (KZT)</FormLabel>
                 <FormControl>
                   <Input
                     type="number"

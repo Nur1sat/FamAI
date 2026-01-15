@@ -32,26 +32,13 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { ROUTES } from "@/lib/constants"
 import type { WhatsAppInstance, WhatsAppStats } from "@/types"
 
-// Sample data for development
-const sampleInstance: WhatsAppInstance = {
-  id: "instance_1",
-  status: "connected",
-  phone_number: "+77771234567",
-  name: "Мой WhatsApp",
-  connected_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-}
-
-const sampleStats: WhatsAppStats = {
-  messages_sent_today: 23,
-  messages_received_today: 45,
-  total_contacts_synced: 128,
-  last_sync_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-}
-
 export default function WhatsAppSettingsPage() {
   const [showQR, setShowQR] = useState(false)
   const [showDisconnectDialog, setShowDisconnectDialog] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
+  const [qrCode, setQrCode] = useState<string | null>(null)
+  const [qrExpiresAt, setQrExpiresAt] = useState<string | null>(null)
+  const [isLoadingQR, setIsLoadingQR] = useState(false)
 
   // TODO: Use real API
   // const { data: instance, isLoading } = useWhatsAppStatus()
@@ -60,13 +47,68 @@ export default function WhatsAppSettingsPage() {
   // const disconnectWhatsApp = useDisconnectWhatsApp()
   // const syncContacts = useSyncContacts()
 
-  const instance = sampleInstance
-  const stats = sampleStats
+  // Mock: по умолчанию не подключено (для демонстрации)
+  // В реальном приложении будет использоваться useWhatsAppStatus()
+  const instance: WhatsAppInstance | null = null
+  const stats: WhatsAppStats | null = null
   const isConnected = instance?.status === "connected"
 
+  // Автоматическая проверка статуса подключения после сканирования QR
+  useEffect(() => {
+    if (showQR && qrCode) {
+      // TODO: Polling статуса подключения
+      // const interval = setInterval(async () => {
+      //   const status = await useWhatsAppStatus()
+      //   if (status.data?.status === 'connected') {
+      //     setShowQR(false)
+      //     setQrCode(null)
+      //     clearInterval(interval)
+      //   }
+      // }, 3000)
+      // return () => clearInterval(interval)
+    }
+  }, [showQR, qrCode])
+
   const handleConnect = async () => {
+    setIsLoadingQR(true)
     setShowQR(true)
-    // await connectWhatsApp.mutateAsync()
+    
+    try {
+      // TODO: Раскомментировать когда backend готов
+      // const response = await connectWhatsApp.mutateAsync()
+      // setQrCode(response.qr_code) // base64 изображение от Evolution API
+      // setQrExpiresAt(response.expires_at)
+      
+      // ⚠️ MOCK: Это НЕ реальный QR-код, только для демонстрации UI
+      // Реальный QR-код будет получен от backend, который интегрирован с Evolution API
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      setQrCode("https://wa.me/qr/EXAMPLE123")
+      setQrExpiresAt(new Date(Date.now() + 60 * 1000).toISOString()) // 60 секунд
+    } catch (error) {
+      toast.error("Не удалось получить QR-код")
+      setShowQR(false)
+    } finally {
+      setIsLoadingQR(false)
+    }
+  }
+
+  const handleRefreshQR = async () => {
+    setIsLoadingQR(true)
+    try {
+      // TODO: Раскомментировать когда backend готов
+      // const response = await connectWhatsApp.mutateAsync()
+      // setQrCode(response.qr_code)
+      // setQrExpiresAt(response.expires_at)
+      
+      // ⚠️ MOCK: Обновление демо QR-кода
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      setQrCode("https://wa.me/qr/EXAMPLE123")
+      setQrExpiresAt(new Date(Date.now() + 60 * 1000).toISOString())
+    } catch (error) {
+      toast.error("Не удалось обновить QR-код")
+    } finally {
+      setIsLoadingQR(false)
+    }
   }
 
   const handleDisconnect = async () => {
@@ -156,13 +198,24 @@ export default function WhatsAppSettingsPage() {
             ) : showQR ? (
               <div className="space-y-4">
                 <QRCodeDisplay
-                  qrData="https://example.com/wa-link/demo"
-                  expiresAt={new Date(Date.now() + 60000).toISOString()}
-                  onRefresh={() => {}}
+                  qrData={qrCode || undefined}
+                  expiresAt={qrExpiresAt || undefined}
+                  isLoading={isLoadingQR}
+                  onRefresh={handleRefreshQR}
                 />
-                <Button variant="outline" onClick={() => setShowQR(false)}>
-                  Отмена
-                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" className="flex-1" onClick={() => {
+                    setShowQR(false)
+                    setQrCode(null)
+                    setQrExpiresAt(null)
+                  }}>
+                    Отмена
+                  </Button>
+                  <Button variant="outline" onClick={handleRefreshQR} disabled={isLoadingQR}>
+                    <RefreshCw className={`mr-2 size-4 ${isLoadingQR ? 'animate-spin' : ''}`} />
+                    Обновить
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="space-y-4">
@@ -200,50 +253,61 @@ export default function WhatsAppSettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <StatCard
-                label="Отправлено сегодня"
-                value={stats?.messages_sent_today || 0}
-                icon={MessageSquare}
-              />
-              <StatCard
-                label="Получено сегодня"
-                value={stats?.messages_received_today || 0}
-                icon={MessageSquare}
-              />
-              <StatCard
-                label="Контактов синхр."
-                value={stats?.total_contacts_synced || 0}
-                icon={Users}
-              />
-              <div className="flex flex-col justify-center rounded-lg border p-4">
-                <span className="text-xs text-muted-foreground">Последняя синхр.</span>
-                <span className="font-medium">
-                  {stats?.last_sync_at
-                    ? new Date(stats.last_sync_at).toLocaleString("ru-RU", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : "—"}
-                </span>
+            {isConnected ? (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <StatCard
+                    label="Отправлено сегодня"
+                    value={stats?.messages_sent_today || 0}
+                    icon={MessageSquare}
+                  />
+                  <StatCard
+                    label="Получено сегодня"
+                    value={stats?.messages_received_today || 0}
+                    icon={MessageSquare}
+                  />
+                  <StatCard
+                    label="Контактов синхр."
+                    value={stats?.total_contacts_synced || 0}
+                    icon={Users}
+                  />
+                  <div className="flex flex-col justify-center rounded-lg border p-4">
+                    <span className="text-xs text-muted-foreground">Последняя синхр.</span>
+                    <span className="font-medium">
+                      {stats?.last_sync_at
+                        ? new Date(stats.last_sync_at).toLocaleString("ru-RU", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "—"}
+                    </span>
+                  </div>
+                </div>
+
+                <Separator className="my-4" />
+
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={handleSync}
+                  disabled={!isConnected || isSyncing}
+                >
+                  {isSyncing ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="mr-2 size-4" />
+                  )}
+                  Синхронизировать контакты
+                </Button>
+              </>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <MessageSquare className="mb-4 size-12 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  Статистика будет доступна после подключения WhatsApp
+                </p>
               </div>
-            </div>
-
-            <Separator className="my-4" />
-
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={handleSync}
-              disabled={!isConnected || isSyncing}
-            >
-              {isSyncing ? (
-                <Loader2 className="mr-2 size-4 animate-spin" />
-              ) : (
-                <RefreshCw className="mr-2 size-4" />
-              )}
-              Синхронизировать контакты
-            </Button>
+            )}
           </CardContent>
         </Card>
       </div>

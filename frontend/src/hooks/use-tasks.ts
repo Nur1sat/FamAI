@@ -116,25 +116,11 @@ interface UseTasksOptions {
 }
 
 export function useTasks(options?: UseTasksOptions) {
-  const [tasks, setTasks] = useState<Task[]>(DEMO_TASKS)
-  const [isLoading, setIsLoading] = useState(false)
-
-  const filteredTasks = tasks.filter((task) => {
-    if (options?.status && task.status !== options.status) return false
-    if (options?.priority && task.priority !== options.priority) return false
-    return true
-  })
-
-  const getTasksByStatus = useCallback(
-    (status: TaskStatus) => tasks.filter((t) => t.status === status),
-    [tasks]
-  )
+  const [tasks] = useState<Task[]>(DEMO_TASKS)
+  const [isLoading] = useState(false)
 
   return {
-    tasks: filteredTasks,
-    allTasks: tasks,
-    setTasks,
-    getTasksByStatus,
+    tasks,
     isLoading,
   }
 }
@@ -142,7 +128,7 @@ export function useTasks(options?: UseTasksOptions) {
 export function useCreateTask() {
   const [isLoading, setIsLoading] = useState(false)
 
-  const createTask = useCallback(async (data: TaskCreate): Promise<Task> => {
+  const mutate = useCallback(async (data: TaskCreate): Promise<Task> => {
     setIsLoading(true)
     // Simulate API call
     await new Promise((resolve) => setTimeout(resolve, 300))
@@ -165,7 +151,7 @@ export function useCreateTask() {
     return newTask
   }, [])
 
-  return { createTask, isLoading }
+  return { mutate, isLoading }
 }
 
 export function useUpdateTask() {
@@ -201,11 +187,26 @@ export function useUpdateTask() {
 export function useDeleteTask() {
   const [isLoading, setIsLoading] = useState(false)
 
-  const deleteTask = useCallback(async (id: string): Promise<void> => {
+  const mutate = useCallback(async (id: string): Promise<void> => {
     setIsLoading(true)
     await new Promise((resolve) => setTimeout(resolve, 200))
     setIsLoading(false)
   }, [])
 
-  return { deleteTask, isLoading }
+  return { mutate, isLoading }
+}
+
+export function useUpdateTaskStatus() {
+  const [isLoading, setIsLoading] = useState(false)
+
+  const mutate = useCallback(
+    async ({ taskId, status }: { taskId: string; status: TaskStatus }): Promise<void> => {
+      setIsLoading(true)
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      setIsLoading(false)
+    },
+    []
+  )
+
+  return { mutate, isLoading }
 }

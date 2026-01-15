@@ -4,11 +4,11 @@ import { useState } from "react"
 import { Plus, Users } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { ContactCard, ContactListItem as ContactListItemView } from "@/components/contacts/contact-card"
 import { ContactFilters } from "@/components/contacts/contact-filters"
 import { useContactStore } from "@/stores/contact-store"
 import { useContacts, useDeleteContact, usePauseContact, useResumeContact } from "@/hooks/use-contacts"
+import { EmptyContacts, SkeletonCardList } from "@/components/common"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -157,7 +157,7 @@ export default function ContactsPage() {
 
       {/* Content */}
       {filteredContacts.length === 0 ? (
-        <EmptyState />
+        <EmptyContacts onAdd={() => {/* TODO: Open create dialog */}} />
       ) : viewMode === "grid" ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredContacts.map((contact) => (
@@ -220,37 +220,6 @@ export default function ContactsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
-  )
-}
-
-function EmptyState() {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
-      <div className="flex size-16 items-center justify-center rounded-full bg-muted">
-        <Users className="size-8 text-muted-foreground" />
-      </div>
-      <h3 className="mt-4 text-lg font-semibold">Нет контактов</h3>
-      <p className="mt-1 text-center text-sm text-muted-foreground">
-        Добавьте первый контакт или импортируйте из WhatsApp
-      </p>
-      <div className="mt-4 flex gap-2">
-        <Button>
-          <Plus className="mr-2 size-4" />
-          Добавить контакт
-        </Button>
-        <Button variant="outline">Импорт из WhatsApp</Button>
-      </div>
-    </div>
-  )
-}
-
-function ContactsLoading() {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <Skeleton key={i} className="h-[120px] rounded-lg" />
-      ))}
     </div>
   )
 }
