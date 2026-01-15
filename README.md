@@ -83,14 +83,16 @@ FamAI/
 
 3. **Запустите проект**
    ```bash
-   make up
+   make up-dev
    # или
-   docker compose up -d
+   docker compose -f docker-compose.dev.yml up -d --build
    ```
 
 4. **Откройте приложение**
    - Frontend: http://localhost:3000
    - API Docs: http://localhost:8000/docs
+
+Для “production-ish” запуска с Caddy (TLS + домены) используйте `docker-compose.yml` и `runner.md`.
 
 ### Команды разработки
 

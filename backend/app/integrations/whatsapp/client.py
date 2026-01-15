@@ -1,5 +1,6 @@
 """Evolution API client for WhatsApp integration."""
 from typing import Optional, Dict, Any
+from urllib.parse import urlparse, urlunparse
 import httpx
 from loguru import logger
 
@@ -18,6 +19,35 @@ class EvolutionAPIClient:
             "Content-Type": "application/json",
         }
 
+    def _candidate_base_urls(self) -> list[str]:
+        """Return base URLs to try, including IPv6 loopback fallback for localhost."""
+        urls = [self.base_url]
+
+        try:
+            parsed = urlparse(self.base_url)
+        except Exception:
+            return urls
+
+        host = parsed.hostname
+        if host not in {"localhost", "127.0.0.1"}:
+            return urls
+
+        if host == "::1":
+            return urls
+
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        ipv6_netloc = f"[::1]:{port}"
+        if parsed.username or parsed.password:
+            userinfo = parsed.username or ""
+            if parsed.password:
+                userinfo = f"{userinfo}:{parsed.password}"
+            ipv6_netloc = f"{userinfo}@{ipv6_netloc}"
+
+        alt = urlunparse(parsed._replace(netloc=ipv6_netloc))
+        if alt not in urls:
+            urls.append(alt)
+        return urls
+
     async def _request(
         self,
         method: str,
@@ -26,25 +56,46 @@ class EvolutionAPIClient:
         params: Optional[Dict] = None,
     ) -> Dict[str, Any]:
         """Make HTTP request to Evolution API."""
-        url = f"{self.base_url}{endpoint}"
+        base_urls = self._candidate_base_urls()
 
         async with httpx.AsyncClient(timeout=30.0) as client:
-            try:
-                response = await client.request(
-                    method=method,
-                    url=url,
-                    headers=self.headers,
-                    json=data,
-                    params=params,
-                )
-                response.raise_for_status()
-                return response.json()
-            except httpx.HTTPStatusError as e:
-                logger.error(f"Evolution API error: {e.response.status_code} - {e.response.text}")
-                raise
-            except Exception as e:
-                logger.error(f"Evolution API request failed: {e}")
-                raise
+            last_error: Exception | None = None
+            for base_url in base_urls:
+                url = f"{base_url}{endpoint}"
+                try:
+                    response = await client.request(
+                        method=method,
+                        url=url,
+                        headers=self.headers,
+                        json=data,
+                        params=params,
+                    )
+
+                    # If we're accidentally talking to a local nginx (common when port 8080 is
+                    # already in use on IPv4), retry via IPv6 loopback.
+                    content_type = response.headers.get("content-type", "")
+                    if response.status_code == 404 and "text/html" in content_type and base_url != base_urls[-1]:
+                        body_preview = response.text[:500].lower()
+                        if "nginx" in body_preview:
+                            continue
+
+                    response.raise_for_status()
+                    return response.json()
+                except httpx.HTTPStatusError as e:
+                    last_error = e
+                    logger.error(f"Evolution API error ({base_url}): {e.response.status_code} - {e.response.text}")
+                    # For non-404 errors, don't retry.
+                    if e.response.status_code != 404 or base_url == base_urls[-1]:
+                        raise
+                except Exception as e:
+                    last_error = e
+                    logger.error(f"Evolution API request failed ({base_url}): {e}")
+                    if base_url == base_urls[-1]:
+                        raise
+
+            if last_error:
+                raise last_error
+            raise RuntimeError("Evolution API request failed")
 
     async def create_instance(self) -> Dict[str, Any]:
         """Create a new WhatsApp instance."""

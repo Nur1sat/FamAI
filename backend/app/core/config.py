@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # Logging
     LOG_LEVEL: str = "INFO"
 
+    # Workers
+    ENABLE_SCHEDULER: bool = False
+
 
 @lru_cache
 def get_settings() -> Settings:

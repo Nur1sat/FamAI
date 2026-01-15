@@ -5,11 +5,13 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, status, Request, BackgroundTasks
 from pydantic import BaseModel
 from loguru import logger
+import httpx
 
 from app.api.deps import CurrentUser
 from app.db.mongodb import get_database
 from app.integrations.whatsapp.client import EvolutionAPIClient
 from app.integrations.whatsapp.webhook import process_webhook
+from app.core.config import settings
 
 router = APIRouter()
 
@@ -101,20 +103,41 @@ async def get_whatsapp_status(current_user: CurrentUser):
 @router.get("/qr")
 async def get_qr_code(current_user: CurrentUser):
     """Get QR code for WhatsApp connection."""
+    if not settings.EVOLUTION_API_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="WhatsApp integration is not configured",
+        )
+
     instance_name = await create_or_get_instance(current_user.id)
     client = EvolutionAPIClient(instance_name)
 
     try:
-        result = await client.get_qr_code()
-        qr_code = result.get("qrcode", {})
+        try:
+            result = await client.get_qr_code()
+        except httpx.HTTPStatusError as e:
+            # Best-effort recovery: (re)create instance and retry connect once.
+            if e.response.status_code in {404, 409}:
+                try:
+                    await client.create_instance()
+                except Exception:
+                    pass
+                result = await client.get_qr_code()
+            else:
+                raise
+
+        qr_code = result.get("qrcode") if isinstance(result, dict) else None
+        if not isinstance(qr_code, dict):
+            qr_code = {}
 
         return {
             "qr_code": qr_code.get("base64"),
-            "pairingCode": result.get("pairingCode"),
+            "pairingCode": result.get("pairingCode") if isinstance(result, dict) else None,
             "instance_name": instance_name,
+            "count": result.get("count") if isinstance(result, dict) else None,
         }
     except Exception as e:
-        logger.error(f"Failed to get QR code: {e}")
+        logger.warning(f"Failed to get QR code: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to generate QR code",

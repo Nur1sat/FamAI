@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from app.db.repositories.message_repo import message_repo
 from app.db.repositories.chat_repo import chat_repo
+from app.ai.analyzer import analyze_message
 from app.models.message import (
     MessageCreate,
     MessageResponse,
@@ -163,7 +164,7 @@ async def create_incoming_message(
     if not chat:
         return None
 
-    return await create_message(
+    message = await create_message(
         user_id=user_id,
         chat_id=chat.id,
         content=content,
@@ -172,6 +173,26 @@ async def create_incoming_message(
         whatsapp_message_id=whatsapp_message_id,
         is_from_me=False,
     )
+    if not message:
+        return None
+
+    # Best-effort AI analysis for incoming text messages
+    if message_type == MessageType.TEXT and content:
+        analysis = await analyze_message(content)
+        ai_analysis = {
+            "sentiment": analysis.get("sentiment"),
+            "intent": analysis.get("intent"),
+            "entities": analysis.get("entities", []),
+            "summary": None,
+            "suggested_reply": None,
+            "is_urgent": bool(analysis.get("sos") or analysis.get("fraud")),
+            "is_sos": bool(analysis.get("sos")),
+        }
+        updated = await message_repo.update_ai_analysis(message.id, ai_analysis)
+        if updated:
+            return doc_to_response(updated)
+
+    return message
 
 
 async def get_recent_outgoing_messages(

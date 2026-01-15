@@ -36,3 +36,6 @@ ruff==0.9.1
 
 # Background Tasks
 celery==5.4.0
+
+# Scheduler
+apscheduler==3.10.4

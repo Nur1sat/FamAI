@@ -60,6 +60,21 @@ docker compose up -d backend
 - Swagger UI: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
 
+## ✅ Sprint 6: Tasks (Boss Mode)
+
+Основные endpoints:
+- `GET /api/v1/tasks`
+- `POST /api/v1/tasks`
+- `GET /api/v1/tasks/{id}`
+- `PUT /api/v1/tasks/{id}`
+- `DELETE /api/v1/tasks/{id}`
+- `POST /api/v1/tasks/{id}/status`
+- `POST /api/v1/tasks/{id}/log`
+- `GET /api/v1/tasks/employee/{id}`
+- `GET /api/v1/tasks/overdue`
+
+Уведомления исполнителю отправляются через Evolution API WhatsApp (нужно настроить `EVOLUTION_API_URL`/`EVOLUTION_API_KEY` и подключить инстанс).
+
 ## 🧪 Тестирование
 
 ```bash

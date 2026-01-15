@@ -1,9 +1,11 @@
 """Task models for Boss Mode."""
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List
 from enum import Enum
 
 from pydantic import BaseModel, Field
+
+from app.models.employee import EmployeeResponse
 
 
 class TaskStatus(str, Enum):
@@ -27,15 +29,7 @@ class WorkLog(BaseModel):
     id: Optional[str] = None
     content: str
     duration_minutes: Optional[int] = None
-    created_at: datetime = Field(default_factory=lambda: datetime.now())
-
-
-class EmployeeInfo(BaseModel):
-    """Employee information (from contacts)."""
-    contact_id: str
-    name: str
-    phone: str
-    avatar: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class TaskCreate(BaseModel):
@@ -73,7 +67,7 @@ class TaskResponse(BaseModel):
     title: str
     description: Optional[str] = None
 
-    assignee: Optional[EmployeeInfo] = None
+    assignee: Optional[EmployeeResponse] = None
     deadline: Optional[datetime] = None
     priority: TaskPriority
 

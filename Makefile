@@ -2,7 +2,7 @@
 # FamAI Makefile
 # ===========================================
 
-.PHONY: help up down logs rebuild clean dev-backend dev-frontend test lint format install
+.PHONY: help up down logs rebuild clean up-dev down-dev logs-dev rebuild-dev dev-backend dev-frontend test lint format install
 
 # Default target
 help:
@@ -13,6 +13,11 @@ help:
 	@echo "  make logs          - View logs from all services"
 	@echo "  make rebuild       - Rebuild and restart containers"
 	@echo "  make clean         - Remove all containers and volumes"
+	@echo ""
+	@echo "  make up-dev        - Start local dev stack (build)"
+	@echo "  make down-dev      - Stop local dev stack"
+	@echo "  make logs-dev      - View local dev logs"
+	@echo "  make rebuild-dev   - Rebuild local dev stack"
 	@echo ""
 	@echo "  make dev-backend   - Run backend in development mode"
 	@echo "  make dev-frontend  - Run frontend in development mode"
@@ -51,6 +56,20 @@ rebuild:
 clean:
 	docker compose down -v --remove-orphans
 	docker system prune -f
+
+up-dev:
+	docker compose -f docker-compose.dev.yml up -d --build
+
+down-dev:
+	docker compose -f docker-compose.dev.yml down
+
+logs-dev:
+	docker compose -f docker-compose.dev.yml logs -f
+
+rebuild-dev:
+	docker compose -f docker-compose.dev.yml down
+	docker compose -f docker-compose.dev.yml build --no-cache
+	docker compose -f docker-compose.dev.yml up -d
 
 # ===========================================
 # Development commands

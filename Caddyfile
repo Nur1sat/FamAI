@@ -43,7 +43,6 @@ famai.example.com {
     
     # Logging
     log {
-        output file /var/log/caddy/frontend.log
         format json
     }
 }
@@ -84,7 +83,6 @@ api.famai.example.com {
     
     # Logging
     log {
-        output file /var/log/caddy/api.log
         format json
     }
 }
@@ -104,7 +102,6 @@ wa.famai.example.com {
     
     # Logging
     log {
-        output file /var/log/caddy/whatsapp.log
         format json
     }
 }
