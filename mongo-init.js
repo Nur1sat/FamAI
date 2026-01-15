@@ -13,6 +13,7 @@ db = db.getSiblingDB('famai');
 // Users collection
 db.createCollection('users');
 db.users.createIndex({ "email": 1 }, { unique: true });
+db.users.createIndex({ "phone": 1 }, { unique: true, sparse: true });
 db.users.createIndex({ "created_at": 1 });
 
 // Contacts collection

@@ -18,14 +18,18 @@ async def lifespan(app: FastAPI):
     logger.info("Starting FamAI Backend...")
     logger.info(f"Environment: {settings.APP_ENV}")
 
-    # Initialize database connection
+    # Initialize database connections
     from app.db.mongodb import connect_to_mongo, close_mongo_connection
+    from app.db.redis import connect_to_redis, close_redis_connection
+
     await connect_to_mongo()
+    await connect_to_redis()
 
     yield
 
     # Shutdown
     logger.info("Shutting down FamAI Backend...")
+    await close_redis_connection()
     await close_mongo_connection()
 
 
