@@ -44,7 +44,7 @@ const eventFormSchema = z.object({
   type: z.enum(['meeting', 'birthday', 'reminder', 'custom']),
   title: z.string().min(1, 'Введите название'),
   description: z.string().optional(),
-  date: z.date({ required_error: 'Выберите дату' }),
+  date: z.date({ message: 'Выберите дату' }),
   time: z.string().optional(),
   contact_ids: z.array(z.string()).optional(),
   recurrence: z

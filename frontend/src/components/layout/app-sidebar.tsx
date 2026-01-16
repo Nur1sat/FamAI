@@ -57,7 +57,7 @@ const mainNavItems: NavItem[] = [
 
 const secondaryNavItems: NavItem[] = [
   { title: "Бизнес", url: "/business", icon: Store, feature: "business" },
-  { title: "AI Ассистент", url: ROUTES.AI_ASSISTANT, icon: Bot, feature: "ai_assistant" },
+  { title: "AI Ассистент", url: ROUTES.AI, icon: Bot, feature: "ai_assistant" },
 ]
 
 export function AppSidebar() {

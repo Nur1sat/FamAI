@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
-import type { NotificationSettings as NotificationSettingsType } from '@/types/settings'
+import type { AppNotificationSettings as NotificationSettingsType } from '@/types/settings'
 
 interface NotificationSettingsProps {
   settings: NotificationSettingsType

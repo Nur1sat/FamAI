@@ -14,10 +14,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import type { WorkLog } from '@/types'
+import type { WorkLogInput } from '@/types'
 
 interface AddWorkLogDialogProps {
-  onSubmit: (log: Omit<WorkLog, 'created_at'>) => void
+  onSubmit: (log: WorkLogInput) => void
   trigger?: React.ReactNode
 }
 

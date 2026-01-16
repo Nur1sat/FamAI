@@ -1,6 +1,7 @@
 // Task types (Boss Mode)
 
-export type TaskStatus = 'new' | 'in_progress' | 'done' | 'overdue'
+export type TaskStatus = 'todo' | 'in_progress' | 'done' | 'overdue'
+export type EditableTaskStatus = 'todo' | 'in_progress' | 'done'
 export type TaskPriority = 'low' | 'medium' | 'high' | 'sos'
 
 export interface WorkLog {
@@ -8,6 +9,11 @@ export interface WorkLog {
   content: string
   duration_minutes: number
   timestamp: string
+}
+
+export interface WorkLogInput {
+  content: string
+  duration_minutes: number
 }
 
 export interface TaskSource {
@@ -35,6 +41,7 @@ export interface Task {
   source?: TaskSource
   work_logs: WorkLog[]
   notifications: TaskNotifications
+  tags?: string[]
   created_at: string
   updated_at: string
 }
@@ -42,14 +49,21 @@ export interface Task {
 export interface TaskCreate {
   title: string
   description?: string
-  assignee_id: string
-  deadline: string
+  assignee_id?: string
+  deadline?: string
+  due_date?: string
   priority?: TaskPriority
+  status?: EditableTaskStatus
   result_format?: string
+  tags?: string[]
+  notifications?: {
+    reminder?: boolean
+    deadline?: boolean
+  }
 }
 
 export interface TaskUpdate extends Partial<TaskCreate> {
-  status?: TaskStatus
+  // Inherits status?: EditableTaskStatus from TaskCreate
 }
 
 // For task card display

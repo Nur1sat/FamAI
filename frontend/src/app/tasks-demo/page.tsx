@@ -39,7 +39,7 @@ const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
 ]
 
 export default function TasksDemoPage() {
-  const { allTasks, setTasks } = useTasks()
+  const [allTasks, setTasks] = React.useState<Task[]>([])
   const [filterPriority, setFilterPriority] = React.useState<string>('all')
 
   // Dialog state
@@ -82,14 +82,15 @@ export default function TasksDemoPage() {
     const newTask: Task = {
       id: `task-${Date.now()}`,
       user_id: 'u1',
+      assignee_id: 'u1',
+      creator_id: 'u1',
       title,
       description: description || undefined,
       status,
       priority,
-      due_date: dueDate?.toISOString(),
-      tags: tags ? tags.split(',').map((t) => t.trim()) : [],
-      source: 'manual',
-      notifications: { reminder: false, deadline: false },
+      deadline: dueDate?.toISOString() || new Date().toISOString(),
+      source: { type: 'text' },
+      notifications: { accepted: false, reminder_sent: false },
       work_logs: [],
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -105,8 +106,7 @@ export default function TasksDemoPage() {
     setDescription(task.description || '')
     setPriority(task.priority)
     setStatus(task.status)
-    setDueDate(task.due_date ? new Date(task.due_date) : undefined)
-    setTags(task.tags?.join(', ') || '')
+    setDueDate(task.deadline ? new Date(task.deadline) : undefined)
     setEditDialogOpen(true)
   }
 
@@ -121,8 +121,7 @@ export default function TasksDemoPage() {
             description: description || undefined,
             priority,
             status,
-            due_date: dueDate?.toISOString(),
-            tags: tags ? tags.split(',').map((s) => s.trim()) : [],
+            deadline: dueDate?.toISOString() || t.deadline,
             updated_at: new Date().toISOString(),
           }
         : t

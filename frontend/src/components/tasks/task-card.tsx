@@ -29,6 +29,7 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
   low: 'Низкий',
   medium: 'Средний',
   high: 'Высокий',
+  sos: 'SOS',
 }
 
 interface TaskCardProps {
@@ -62,8 +63,8 @@ export function TaskCard({
     transition,
   }
 
-  const isOverdue = task.due_date && isPast(parseISO(task.due_date)) && task.status !== 'done'
-  const isDueToday = task.due_date && isToday(parseISO(task.due_date))
+  const isOverdue = task.deadline && isPast(parseISO(task.deadline)) && task.status !== 'done'
+  const isDueToday = task.deadline && isToday(parseISO(task.deadline))
 
   return (
     <Card
@@ -146,13 +147,13 @@ export function TaskCard({
                 {PRIORITY_LABELS[task.priority]}
               </Badge>
 
-              {task.due_date && (
+              {task.deadline && (
                 <Badge
                   variant={isOverdue ? 'destructive' : isDueToday ? 'default' : 'secondary'}
                   className="text-xs"
                 >
                   <Calendar className="mr-1 h-3 w-3" />
-                  {format(parseISO(task.due_date), 'd MMM', { locale: ru })}
+                  {format(parseISO(task.deadline), 'd MMM', { locale: ru })}
                 </Badge>
               )}
 

@@ -12,12 +12,12 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { TaskForm } from './task-form'
-import type { TaskCreate, TaskStatus } from '@/types'
+import type { TaskCreate, EditableTaskStatus } from '@/types'
 
 interface CreateTaskDialogProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
-  initialStatus?: TaskStatus
+  initialStatus?: EditableTaskStatus
   onSubmit: (data: TaskCreate) => void
   isLoading?: boolean
   trigger?: React.ReactNode

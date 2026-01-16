@@ -5,10 +5,10 @@ export interface UserSettings {
   timezone: string
   theme: 'light' | 'dark' | 'system'
   digest_time: string
-  notifications: NotificationSettings
+  notifications: AppNotificationSettings
 }
 
-export interface NotificationSettings {
+export interface AppNotificationSettings {
   push_enabled: boolean
   email_enabled: boolean
   sms_enabled: boolean

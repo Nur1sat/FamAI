@@ -30,7 +30,7 @@ const routeTitles: Record<string, string> = {
   [ROUTES.CHATS]: "Чаты",
   [ROUTES.CALENDAR]: "Календарь",
   [ROUTES.TASKS]: "Задачи",
-  [ROUTES.AI_ASSISTANT]: "AI Ассистент",
+  [ROUTES.AI]: "AI Ассистент",
   [ROUTES.SETTINGS]: "Настройки",
   [ROUTES.SETTINGS_WHATSAPP]: "WhatsApp",
   "/business": "Бизнес",

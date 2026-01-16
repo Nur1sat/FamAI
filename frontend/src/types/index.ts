@@ -11,6 +11,31 @@ export * from './whatsapp'
 export * from './event'
 export * from './task'
 export * from './dashboard'
-export * from './ai'
+
+// AI types (with renamed conflicting types)
+export type {
+  AIMessage,
+  SuggestedContact,
+  AIGiftSuggestion,
+  AIConversationAnalysis,
+  AIDailyDigest,
+  DigestHighlight,
+  ContactAttention,
+  UpcomingEventDigest,
+  TaskDue,
+  ContactAnalysis,
+} from './ai'
+
 export * from './business'
-export * from './settings'
+
+// Settings types (with renamed conflicting types)
+export type {
+  UserSettings as AppSettings,
+  AppNotificationSettings,
+  FeatureToggle,
+  SOSSettings,
+  SOSContact,
+  SOSAction,
+  DeadManSwitch,
+  DMSContact,
+} from './settings'

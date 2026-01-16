@@ -17,6 +17,10 @@ const STATUS_CONFIG: Record<TaskStatus, { label: string; className: string }> = 
     label: 'Готово',
     className: 'bg-green-100 text-green-700 border-green-200',
   },
+  overdue: {
+    label: 'Просрочено',
+    className: 'bg-red-100 text-red-700 border-red-200',
+  },
 }
 
 interface TaskStatusBadgeProps {

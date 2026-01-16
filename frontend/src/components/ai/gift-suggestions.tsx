@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/select'
 import { GiftSuggestionCard } from './gift-suggestion-card'
 import { cn } from '@/lib/utils'
-import type { GiftSuggestion } from '@/types/ai'
+import type { AIGiftSuggestion } from '@/types/ai'
 
 const OCCASIONS = [
   { value: 'birthday', label: 'День рождения' },
@@ -33,7 +33,7 @@ const BUDGET_RANGES = [
 
 interface GiftSuggestionsProps {
   contactName?: string
-  suggestions: GiftSuggestion[]
+  suggestions: AIGiftSuggestion[]
   isLoading?: boolean
   onGenerate: (params: { occasion: string; budget: string }) => void
   onGiftClick?: (giftId: string) => void

@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TaskDetail } from "@/components/tasks"
 import { useTasks, useUpdateTask, useDeleteTask } from "@/hooks/use-tasks"
-import type { Task, TaskStatus, TaskUpdate } from "@/types"
+import type { Task, EditableTaskStatus, TaskUpdate } from "@/types"
 
 export default function TaskDetailPage() {
   const params = useParams()
@@ -30,7 +30,7 @@ export default function TaskDetailPage() {
     )
   }
 
-  const handleStatusChange = async (status: TaskStatus) => {
+  const handleStatusChange = async (status: EditableTaskStatus) => {
     await updateTask.updateTask(task.id, { status })
   }
 

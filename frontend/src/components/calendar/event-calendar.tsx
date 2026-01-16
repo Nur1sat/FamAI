@@ -151,7 +151,7 @@ export function EventCalendar({
           day_hidden: 'invisible',
         }}
         components={{
-          DayContent: ({ date }) => <DayContent date={date} />,
+          Day: ({ day }) => <DayContent date={day.date} />,
         }}
       />
 

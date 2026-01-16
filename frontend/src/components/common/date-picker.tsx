@@ -119,7 +119,7 @@ export function DateRangePicker({
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="range"
-          selected={date}
+          selected={date.from ? date as { from: Date; to?: Date } : undefined}
           onSelect={handleSelect}
           locale={ru}
           numberOfMonths={2}

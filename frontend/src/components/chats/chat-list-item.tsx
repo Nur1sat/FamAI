@@ -44,12 +44,12 @@ export function ChatListItemCard({
   onArchive,
   className,
 }: ChatListItemProps) {
-  const initials = chat.contact_name
+  const initials = (chat.contact_name || "")
     .split(" ")
     .map((n) => n[0])
     .join("")
     .toUpperCase()
-    .slice(0, 2)
+    .slice(0, 2) || "?"
 
   return (
     <div

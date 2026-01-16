@@ -12,9 +12,9 @@ import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { TaskCard } from './task-card'
 import { cn } from '@/lib/utils'
-import type { Task, TaskStatus } from '@/types'
+import type { Task, EditableTaskStatus } from '@/types'
 
-const STATUS_CONFIG: Record<TaskStatus, { label: string; color: string; bgColor: string }> = {
+const STATUS_CONFIG: Record<EditableTaskStatus, { label: string; color: string; bgColor: string }> = {
   todo: {
     label: 'К выполнению',
     color: 'text-slate-600',
@@ -33,12 +33,12 @@ const STATUS_CONFIG: Record<TaskStatus, { label: string; color: string; bgColor:
 }
 
 interface KanbanColumnProps {
-  status: TaskStatus
+  status: EditableTaskStatus
   tasks: Task[]
   onTaskClick?: (task: Task) => void
   onTaskEdit?: (task: Task) => void
   onTaskDelete?: (task: Task) => void
-  onAddTask?: (status: TaskStatus) => void
+  onAddTask?: (status: EditableTaskStatus) => void
   className?: string
 }
 

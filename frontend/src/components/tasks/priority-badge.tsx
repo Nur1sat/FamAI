@@ -17,6 +17,10 @@ const PRIORITY_CONFIG: Record<TaskPriority, { label: string; className: string }
     label: 'Высокий',
     className: 'bg-orange-100 text-orange-700 border-orange-200',
   },
+  sos: {
+    label: 'SOS',
+    className: 'bg-red-100 text-red-700 border-red-200 animate-pulse',
+  },
 }
 
 interface PriorityBadgeProps {

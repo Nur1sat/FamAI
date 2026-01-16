@@ -30,7 +30,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { QRCodeDisplay } from "@/components/whatsapp/qr-code-display"
 import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { ROUTES } from "@/lib/constants"
-import type { WhatsAppInstance, WhatsAppStats } from "@/types"
+import {
+  useWhatsAppStatus,
+  useWhatsAppStats,
+  useConnectWhatsApp,
+  useDisconnectWhatsApp,
+  useSyncContacts,
+} from "@/hooks/use-whatsapp"
 
 export default function WhatsAppSettingsPage() {
   const [showQR, setShowQR] = useState(false)
@@ -40,18 +46,13 @@ export default function WhatsAppSettingsPage() {
   const [qrExpiresAt, setQrExpiresAt] = useState<string | null>(null)
   const [isLoadingQR, setIsLoadingQR] = useState(false)
 
-  // TODO: Use real API
-  // const { data: instance, isLoading } = useWhatsAppStatus()
-  // const { data: stats } = useWhatsAppStats()
-  // const connectWhatsApp = useConnectWhatsApp()
-  // const disconnectWhatsApp = useDisconnectWhatsApp()
-  // const syncContacts = useSyncContacts()
+  const { data: instance } = useWhatsAppStatus()
+  const { data: stats } = useWhatsAppStats()
+  const connectWhatsApp = useConnectWhatsApp()
+  const disconnectWhatsApp = useDisconnectWhatsApp()
+  const syncContacts = useSyncContacts()
 
-  // Mock: по умолчанию не подключено (для демонстрации)
-  // В реальном приложении будет использоваться useWhatsAppStatus()
-  const instance: WhatsAppInstance | null = null
-  const stats: WhatsAppStats | null = null
-  const isConnected = false // instance?.status === "connected"
+  const isConnected = instance?.status === "connected"
 
   // Автоматическая проверка статуса подключения после сканирования QR
   useEffect(() => {
@@ -160,28 +161,28 @@ export default function WhatsAppSettingsPage() {
                 {/* Connected State */}
                 <div className="flex items-center gap-4 rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-900 dark:bg-green-950/50">
                   <Avatar className="size-12">
-                    <AvatarImage src={(instance as WhatsAppInstance).profile_picture} />
+                    <AvatarImage src={instance.profile_picture} />
                     <AvatarFallback className="bg-green-500 text-white">
                       <CheckCircle className="size-6" />
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{(instance as WhatsAppInstance).name || "WhatsApp"}</span>
+                      <span className="font-medium">{instance.name || "WhatsApp"}</span>
                       <Badge variant="default" className="bg-green-500">
                         Подключено
                       </Badge>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      {(instance as WhatsAppInstance).phone_number}
+                      {instance.phone_number}
                     </p>
                   </div>
                 </div>
 
                 <p className="text-sm text-muted-foreground">
                   Подключено{" "}
-                  {(instance as WhatsAppInstance).connected_at &&
-                    new Date((instance as WhatsAppInstance).connected_at!).toLocaleDateString("ru-RU", {
+                  {instance.connected_at &&
+                    new Date(instance.connected_at).toLocaleDateString("ru-RU", {
                       day: "numeric",
                       month: "long",
                     })}

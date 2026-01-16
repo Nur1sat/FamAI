@@ -3,8 +3,8 @@
 import { useState, useCallback } from 'react'
 import type {
   AIMessage,
-  DailyDigest,
-  GiftSuggestion,
+  AIDailyDigest,
+  AIGiftSuggestion,
   ContactAnalysis,
   SuggestedContact,
 } from '@/types/ai'
@@ -50,7 +50,7 @@ export function useAIChat() {
 
       let response = DEMO_RESPONSES.default
       let suggestedContacts: SuggestedContact[] | undefined
-      let suggestedGifts: GiftSuggestion[] | undefined
+      let suggestedGifts: AIGiftSuggestion[] | undefined
 
       const lowerContent = content.toLowerCase()
 
@@ -145,7 +145,7 @@ export function useAIChat() {
 export function useDigest() {
   const [isLoading, setIsLoading] = useState(false)
 
-  const getDigest = useCallback(async (): Promise<DailyDigest> => {
+  const getDigest = useCallback(async (): Promise<AIDailyDigest> => {
     setIsLoading(true)
     await new Promise((resolve) => setTimeout(resolve, 500))
     setIsLoading(false)
@@ -195,11 +195,11 @@ export function useDigest() {
   return { getDigest, isLoading }
 }
 
-export function useGiftSuggestions() {
+export function useAIGiftSuggestions() {
   const [isLoading, setIsLoading] = useState(false)
 
   const suggestGifts = useCallback(
-    async (contactId: string, budget?: string): Promise<GiftSuggestion[]> => {
+    async (contactId: string, budget?: string): Promise<AIGiftSuggestion[]> => {
       setIsLoading(true)
       await new Promise((resolve) => setTimeout(resolve, 800))
       setIsLoading(false)

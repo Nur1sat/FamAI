@@ -92,7 +92,7 @@ export function MessageBubble({
                 </span>
               )}
               <span>{formatTime(message.timestamp)}</span>
-              {isFromMe && <MessageStatusIcon status={message.status} />}
+              {isFromMe && message.status && <MessageStatusIcon status={message.status} />}
             </div>
           </div>
 
@@ -113,12 +113,12 @@ export function MessageBubble({
           <Reply className="mr-2 size-4" />
           Ответить
         </ContextMenuItem>
-        <ContextMenuItem onClick={() => onCopy?.(message.text)}>
+        <ContextMenuItem onClick={() => message.text && onCopy?.(message.text)}>
           Копировать текст
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem className="text-muted-foreground">
-          {formatTime(message.timestamp, true)}
+          {formatTime(message.timestamp)}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

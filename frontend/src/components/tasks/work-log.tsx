@@ -38,7 +38,7 @@ export function WorkLogItem({ log, className }: WorkLogItemProps) {
                 {formatDuration(log.duration_minutes)}
               </span>
               <span>
-                {format(parseISO(log.created_at), 'd MMM yyyy, HH:mm', { locale: ru })}
+                {format(parseISO(log.timestamp), 'd MMM yyyy, HH:mm', { locale: ru })}
               </span>
             </div>
           </div>

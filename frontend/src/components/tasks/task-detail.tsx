@@ -34,7 +34,7 @@ import { PriorityBadge } from './priority-badge'
 import { WorkLogList } from './work-log'
 import { AddWorkLogDialog } from './add-work-log-dialog'
 import { cn } from '@/lib/utils'
-import type { Task, TaskStatus, WorkLog } from '@/types'
+import type { Task, TaskStatus, EditableTaskStatus, WorkLogInput } from '@/types'
 
 const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: 'todo', label: 'К выполнению' },
@@ -47,8 +47,8 @@ interface TaskDetailProps {
   onBack?: () => void
   onEdit?: (task: Task) => void
   onDelete?: (task: Task) => void
-  onStatusChange?: (status: TaskStatus) => void
-  onAddWorkLog?: (log: Omit<WorkLog, 'created_at'>) => void
+  onStatusChange?: (status: EditableTaskStatus) => void
+  onAddWorkLog?: (log: WorkLogInput) => void
   className?: string
 }
 
@@ -62,7 +62,7 @@ export function TaskDetail({
   className,
 }: TaskDetailProps) {
   const isOverdue =
-    task.due_date && isPast(parseISO(task.due_date)) && task.status !== 'done'
+    task.deadline && isPast(parseISO(task.deadline)) && task.status !== 'done'
 
   const totalWorkTime = task.work_logs?.reduce(
     (acc, log) => acc + log.duration_minutes,
@@ -167,7 +167,7 @@ export function TaskDetail({
               {onStatusChange ? (
                 <Select
                   value={task.status}
-                  onValueChange={(v) => onStatusChange(v as TaskStatus)}
+                  onValueChange={(v) => onStatusChange(v as EditableTaskStatus)}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -199,10 +199,10 @@ export function TaskDetail({
               <Separator />
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Дедлайн</span>
-                {task.due_date ? (
+                {task.deadline ? (
                   <Badge variant={isOverdue ? 'destructive' : 'secondary'}>
                     <Calendar className="mr-1 h-3 w-3" />
-                    {format(parseISO(task.due_date), 'd MMM yyyy', { locale: ru })}
+                    {format(parseISO(task.deadline), 'd MMM yyyy', { locale: ru })}
                   </Badge>
                 ) : (
                   <span className="text-sm">Не указан</span>

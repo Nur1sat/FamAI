@@ -14,14 +14,14 @@ import {
 } from "@/components/ui/select"
 import { KanbanBoard, CreateTaskDialog } from "@/components/tasks"
 import { useTasks, useCreateTask, useUpdateTaskStatus, useDeleteTask } from "@/hooks/use-tasks"
-import type { Task, TaskStatus, TaskPriority, TaskCreate } from "@/types"
+import type { Task, TaskStatus, TaskPriority, TaskCreate, EditableTaskStatus } from "@/types"
 
 export default function TasksPage() {
   const router = useRouter()
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all")
   const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "all">("all")
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
-  const [createDialogStatus, setCreateDialogStatus] = useState<TaskStatus>("todo")
+  const [createDialogStatus, setCreateDialogStatus] = useState<EditableTaskStatus>("todo")
 
   const { tasks, isLoading } = useTasks()
   const createTask = useCreateTask()
@@ -72,7 +72,7 @@ export default function TasksPage() {
     }
   }
 
-  const handleAddTask = (status: TaskStatus) => {
+  const handleAddTask = (status: EditableTaskStatus) => {
     setCreateDialogStatus(status)
     setCreateDialogOpen(true)
   }

@@ -6,7 +6,7 @@ export interface AIMessage {
   content: string
   timestamp: string
   suggested_contacts?: SuggestedContact[]
-  suggested_gifts?: GiftSuggestion[]
+  suggested_gifts?: AIGiftSuggestion[]
 }
 
 export interface SuggestedContact {
@@ -18,7 +18,7 @@ export interface SuggestedContact {
   reason: string
 }
 
-export interface GiftSuggestion {
+export interface AIGiftSuggestion {
   id: string
   name: string
   description: string
@@ -27,14 +27,14 @@ export interface GiftSuggestion {
   link?: string
 }
 
-export interface AIAnalysis {
+export interface AIConversationAnalysis {
   summary: string
   sentiment: 'positive' | 'neutral' | 'negative'
   key_topics: string[]
   action_items: string[]
 }
 
-export interface DailyDigest {
+export interface AIDailyDigest {
   date: string
   summary: string
   highlights: DigestHighlight[]

@@ -38,34 +38,39 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
 
   const handleMessage = (message: { type: string; payload: unknown }) => {
     const event = message as WSEvent
+    const payload = event.payload || {}
 
     switch (event.type) {
       case "message.new":
         // Invalidate chats and messages queries
         queryClient.invalidateQueries({ queryKey: ["chats"] })
-        queryClient.invalidateQueries({
-          queryKey: ["messages", event.payload.chat_id],
-        })
+        if (payload.chat_id) {
+          queryClient.invalidateQueries({
+            queryKey: ["messages", payload.chat_id],
+          })
+        }
 
         // Show notification if not from me
-        if (!event.payload.message.is_from_me) {
+        if (payload.message && !payload.message.is_from_me) {
           toast.info("Новое сообщение", {
-            description: event.payload.message.text.slice(0, 50),
+            description: payload.message.text?.slice(0, 50) || "",
           })
         }
         break
 
       case "chat.typing":
-        setIsTyping(event.payload.is_typing)
+        setIsTyping(payload.is_typing ?? false)
         break
 
       case "ai.suggestion":
-        setAISuggestions(
-          event.payload.suggestions.map((s) => ({
-            ...s,
-            style: "default",
-          }))
-        )
+        if (payload.suggestions) {
+          setAISuggestions(
+            payload.suggestions.map((s) => ({
+              ...s,
+              style: "default",
+            }))
+          )
+        }
         break
 
       case "whatsapp.connected":

@@ -16,9 +16,9 @@ import {
 import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable'
 import { KanbanColumn } from './kanban-column'
 import { TaskCardOverlay } from './task-card'
-import type { Task, TaskStatus } from '@/types'
+import type { Task, EditableTaskStatus } from '@/types'
 
-const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done']
+const STATUSES: EditableTaskStatus[] = ['todo', 'in_progress', 'done']
 
 interface KanbanBoardProps {
   tasks: Task[]
@@ -26,7 +26,7 @@ interface KanbanBoardProps {
   onTaskClick?: (task: Task) => void
   onTaskEdit?: (task: Task) => void
   onTaskDelete?: (task: Task) => void
-  onAddTask?: (status: TaskStatus) => void
+  onAddTask?: (status: EditableTaskStatus) => void
   className?: string
 }
 
@@ -52,7 +52,7 @@ export function KanbanBoard({
     })
   )
 
-  const getTasksByStatus = (status: TaskStatus) =>
+  const getTasksByStatus = (status: EditableTaskStatus) =>
     tasks.filter((task) => task.status === status)
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -74,8 +74,8 @@ export function KanbanBoard({
     if (!activeTask) return
 
     // Check if dropping over a column
-    if (STATUSES.includes(overId as TaskStatus)) {
-      const newStatus = overId as TaskStatus
+    if (STATUSES.includes(overId as EditableTaskStatus)) {
+      const newStatus = overId as EditableTaskStatus
       if (activeTask.status !== newStatus) {
         const updatedTasks = tasks.map((t) =>
           t.id === activeId ? { ...t, status: newStatus } : t

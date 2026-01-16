@@ -138,7 +138,7 @@ export default function BusinessDemoPage() {
                   product={product}
                   onEdit={handleEditProduct}
                   onDelete={handleDeleteProduct}
-                  onToggleActive={toggleActive}
+                  onToggleActive={(product) => toggleActive(product.id)}
                 />
               ))}
             </div>

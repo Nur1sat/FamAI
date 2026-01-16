@@ -42,12 +42,12 @@ export function ChatHeader({
   onArchive,
   className,
 }: ChatHeaderProps) {
-  const initials = chat.contact_name
+  const initials = (chat.contact_name || "")
     .split(" ")
     .map((n) => n[0])
     .join("")
     .toUpperCase()
-    .slice(0, 2)
+    .slice(0, 2) || "?"
 
   return (
     <header
