@@ -47,6 +47,7 @@ import type { Contact } from "@/types"
 // Sample contact for development
 const sampleContact: Contact = {
   id: "1",
+  user_id: "user_1",
   name: "Александр Петров",
   phone: "+77771234567",
   whatsapp_id: "77771234567@s.whatsapp.net",
@@ -85,6 +86,9 @@ const sampleContact: Contact = {
     typical_greetings: ["Привет!", "Салем"],
     tone: "friendly",
   },
+  is_fraud: false,
+  fraud_suspicion: false,
+  is_paused: false,
   notes: "Познакомились на конференции в 2020 году",
   created_at: "2026-01-01T10:00:00Z",
   updated_at: "2026-01-13T10:00:00Z",

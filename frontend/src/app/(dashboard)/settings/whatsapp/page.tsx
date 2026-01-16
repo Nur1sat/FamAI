@@ -51,7 +51,7 @@ export default function WhatsAppSettingsPage() {
   // В реальном приложении будет использоваться useWhatsAppStatus()
   const instance: WhatsAppInstance | null = null
   const stats: WhatsAppStats | null = null
-  const isConnected = instance?.status === "connected"
+  const isConnected = false // instance?.status === "connected"
 
   // Автоматическая проверка статуса подключения после сканирования QR
   useEffect(() => {
@@ -155,33 +155,33 @@ export default function WhatsAppSettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isConnected ? (
+            {isConnected && instance ? (
               <div className="space-y-4">
                 {/* Connected State */}
                 <div className="flex items-center gap-4 rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-900 dark:bg-green-950/50">
                   <Avatar className="size-12">
-                    <AvatarImage src={instance.profile_picture} />
+                    <AvatarImage src={(instance as WhatsAppInstance).profile_picture} />
                     <AvatarFallback className="bg-green-500 text-white">
                       <CheckCircle className="size-6" />
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{instance.name || "WhatsApp"}</span>
+                      <span className="font-medium">{(instance as WhatsAppInstance).name || "WhatsApp"}</span>
                       <Badge variant="default" className="bg-green-500">
                         Подключено
                       </Badge>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      {instance.phone_number}
+                      {(instance as WhatsAppInstance).phone_number}
                     </p>
                   </div>
                 </div>
 
                 <p className="text-sm text-muted-foreground">
                   Подключено{" "}
-                  {instance.connected_at &&
-                    new Date(instance.connected_at).toLocaleDateString("ru-RU", {
+                  {(instance as WhatsAppInstance).connected_at &&
+                    new Date((instance as WhatsAppInstance).connected_at!).toLocaleDateString("ru-RU", {
                       day: "numeric",
                       month: "long",
                     })}

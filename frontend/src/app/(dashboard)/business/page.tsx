@@ -132,7 +132,7 @@ export default function BusinessPage() {
                   product={product}
                   onEdit={handleEditProduct}
                   onDelete={(p) => setDeleteProductId(p.id)}
-                  onToggleActive={toggleActive}
+                  onToggleActive={(p) => toggleActive(p.id)}
                 />
               ))}
             </div>
@@ -202,7 +202,8 @@ export default function BusinessPage() {
         onOpenChange={(open) => !open && setDeleteProductId(null)}
         title="Удалить услугу?"
         description="Это действие нельзя отменить."
-        confirmLabel="Удалить"
+        confirmText="Удалить"
+        variant="destructive"
         onConfirm={handleDeleteProduct}
       />
     </div>
