@@ -15,7 +15,7 @@ redis==5.2.1
 # Authentication
 python-jose[cryptography]==3.3.0
 bcrypt==4.3.0
-pydantic[email]==2.10.4
+pydantic[email]==2.12.5
 
 # AI
 openai==1.59.6
