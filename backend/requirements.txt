@@ -10,7 +10,7 @@ httpx==0.28.1
 
 # Database
 motor==3.7.0
-redis==5.2.1
+redis==7.1.0
 
 # Authentication
 python-jose[cryptography]==3.3.0
