@@ -111,8 +111,31 @@ export const useAuthStore = create<AuthStore>()(
           const result = await api.register(data)
 
           if (result.success) {
-            set({ isLoading: false, error: null })
-            return true
+            // Auto-login after successful registration so protected routes (dashboard, WhatsApp) work immediately.
+            const loginResult = await api.login({ email: data.email, password: data.password })
+            if (!loginResult.success) {
+              set({
+                isLoading: false,
+                error: loginResult.error.message,
+              })
+              return false
+            }
+
+            const userResult = await api.getMe()
+            if (userResult.success) {
+              set({
+                user: userResult.data,
+                isLoading: false,
+                error: null,
+              })
+              return true
+            }
+
+            set({
+              isLoading: false,
+              error: userResult.error.message,
+            })
+            return false
           } else {
             set({
               isLoading: false,
@@ -131,7 +154,11 @@ export const useAuthStore = create<AuthStore>()(
 
       logout: () => {
         api.logout()
-        set(initialState)
+        // Keep `isInitialized` true to avoid UI "reload"/spinner loops on 401-driven logouts.
+        set({
+          ...initialState,
+          isInitialized: true,
+        })
       },
 
       fetchUser: async () => {

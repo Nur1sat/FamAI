@@ -27,15 +27,18 @@ class MessageRepository:
         message_type: MessageType,
         is_from_me: bool,
         media: Optional[dict] = None,
+        wa_payload: Optional[dict] = None,
         reply_to_id: Optional[str] = None,
         whatsapp_message_id: Optional[str] = None,
         ai_generated: bool = False,
+        timestamp: Optional[datetime] = None,
     ) -> dict:
         """Create a new message."""
         message_id = str(ObjectId())
         now = datetime.now(timezone.utc)
+        ts = timestamp or now
 
-        doc = {
+        doc: dict = {
             "_id": message_id,
             "chat_id": chat_id,
             "contact_id": contact_id,
@@ -43,15 +46,22 @@ class MessageRepository:
             "content": content,
             "message_type": message_type.value,
             "media": media,
+            "wa_payload": wa_payload if isinstance(wa_payload, dict) and wa_payload else None,
             "is_from_me": is_from_me,
             "status": MessageStatus.SENT.value if is_from_me else MessageStatus.DELIVERED.value,
             "reply_to_id": reply_to_id,
-            "whatsapp_message_id": whatsapp_message_id,
             "ai_analysis": None,
             "ai_generated": ai_generated,
-            "timestamp": now,
-            "created_at": now,
+            "timestamp": ts,
+            "created_at": ts,
         }
+        # Keep the field absent unless we have a payload (so DB doesn't fill with nulls everywhere).
+        if doc["wa_payload"] is None:
+            doc.pop("wa_payload", None)
+        # Important: keep the field absent when unknown so the sparse unique index
+        # on whatsapp_message_id doesn't treat NULL as a duplicated value.
+        if isinstance(whatsapp_message_id, str) and whatsapp_message_id.strip():
+            doc["whatsapp_message_id"] = whatsapp_message_id.strip()
 
         await self.collection.insert_one(doc)
         return doc
@@ -96,6 +106,30 @@ class MessageRepository:
         result = await self.collection.find_one_and_update(
             {"_id": message_id},
             {"$set": {"status": status.value}},
+            return_document=True,
+        )
+        return result
+
+    async def update_delivery_info(
+        self,
+        message_id: str,
+        *,
+        status: Optional[MessageStatus] = None,
+        whatsapp_message_id: Optional[str] = None,
+    ) -> Optional[dict]:
+        """Update delivery fields for a message."""
+        update: dict = {}
+        if status is not None:
+            update["status"] = status.value
+        if isinstance(whatsapp_message_id, str) and whatsapp_message_id.strip():
+            update["whatsapp_message_id"] = whatsapp_message_id.strip()
+
+        if not update:
+            return await self.find_by_id(message_id)
+
+        result = await self.collection.find_one_and_update(
+            {"_id": message_id},
+            {"$set": update},
             return_document=True,
         )
         return result

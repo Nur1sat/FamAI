@@ -120,7 +120,7 @@ export default function TasksPage() {
             onOpenChange={setCreateDialogOpen}
             initialStatus={createDialogStatus}
             onSubmit={handleCreateTask}
-            isLoading={createTask.isLoading}
+            isLoading={createTask.isPending}
             trigger={
               <Button className="gap-2">
                 <Plus className="size-4" />

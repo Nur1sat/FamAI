@@ -1,237 +1,208 @@
 'use client'
 
-import { useState, useCallback } from 'react'
-import type { Task, TaskStatus, TaskPriority, TaskCreate, TaskUpdate } from '@/types'
+import { useMemo } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-// TODO: Заменить на реальные API вызовы с React Query когда будет backend
+import { api } from '@/lib/api'
+import type { Task, TaskCreate, TaskPriority, TaskStatus, TaskUpdate, EditableTaskStatus } from '@/types'
 
-// Demo данные
-const DEMO_TASKS: Task[] = [
-  {
-    id: 't1',
-    user_id: 'u1',
-    assignee_id: 'u1',
-    creator_id: 'u1',
-    title: 'Разработать API контактов',
-    description: 'Создать CRUD endpoints для управления контактами',
-    status: 'done',
-    priority: 'high',
-    deadline: new Date().toISOString(),
-    tags: ['backend', 'api'],
-    source: { type: 'text' },
-    notifications: { accepted: true, reminder_sent: false },
-    work_logs: [],
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 't2',
-    user_id: 'u1',
-    assignee_id: 'u1',
-    creator_id: 'u1',
-    title: 'Настроить WebSocket',
-    description: 'Реализовать real-time обновления для чатов',
-    status: 'in_progress',
-    priority: 'high',
-    deadline: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
-    tags: ['backend', 'websocket'],
-    source: { type: 'text' },
-    notifications: { accepted: true, reminder_sent: false },
-    work_logs: [],
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 't3',
-    user_id: 'u1',
-    assignee_id: 'u1',
-    creator_id: 'u1',
-    title: 'Интеграция Evolution API',
-    description: 'Подключить WhatsApp через Evolution API',
-    status: 'todo',
-    priority: 'medium',
-    deadline: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
-    tags: ['backend', 'whatsapp'],
-    source: { type: 'text' },
-    notifications: { accepted: false, reminder_sent: false },
-    work_logs: [],
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 't4',
-    user_id: 'u1',
-    assignee_id: 'u1',
-    creator_id: 'u1',
-    title: 'UI Dashboard виджеты',
-    description: 'Создать компоненты для главной страницы',
-    status: 'done',
-    priority: 'medium',
-    deadline: new Date().toISOString(),
-    tags: ['frontend', 'ui'],
-    source: { type: 'text' },
-    notifications: { accepted: true, reminder_sent: false },
-    work_logs: [],
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 't5',
-    user_id: 'u1',
-    assignee_id: 'u1',
-    creator_id: 'u1',
-    title: 'Форма создания события',
-    description: 'Диалог с выбором типа, даты, контактов',
-    status: 'in_progress',
-    priority: 'low',
-    deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    tags: ['frontend', 'forms'],
-    source: { type: 'text' },
-    notifications: { accepted: true, reminder_sent: false },
-    work_logs: [],
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 't6',
-    user_id: 'u1',
-    assignee_id: 'u1',
-    creator_id: 'u1',
-    title: 'Тестирование авторизации',
-    description: 'Написать тесты для JWT auth',
-    status: 'todo',
-    priority: 'low',
-    deadline: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-    tags: ['testing'],
-    source: { type: 'text' },
-    notifications: { accepted: false, reminder_sent: false },
-    work_logs: [],
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 't7',
-    user_id: 'u1',
-    assignee_id: 'u1',
-    creator_id: 'u1',
-    title: 'Оптимизация запросов MongoDB',
-    description: 'Добавить индексы и проверить explain',
-    status: 'todo',
-    priority: 'medium',
-    deadline: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
-    tags: ['backend', 'database'],
-    source: { type: 'text' },
-    notifications: { accepted: false, reminder_sent: false },
-    work_logs: [],
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-]
+type BackendTaskStatus = 'new' | 'in_progress' | 'done' | 'cancelled'
+type BackendTaskPriority = 'low' | 'medium' | 'high' | 'sos'
+
+interface BackendWorkLog {
+  id?: string | null
+  content: string
+  duration_minutes?: number | null
+  created_at: string
+}
+
+interface BackendTask {
+  id: string
+  user_id: string
+  title: string
+  description?: string | null
+  assignee?: { id: string; name: string; avatar?: string | null } | null
+  deadline?: string | null
+  priority: BackendTaskPriority
+  status: BackendTaskStatus
+  result_format?: string | null
+  tags: string[]
+  work_logs: BackendWorkLog[]
+  notification_sent: boolean
+  created_at: string
+  updated_at: string
+}
+
+interface BackendTaskListResponse {
+  items: BackendTask[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+function mapTaskStatusFromBackend(status: BackendTaskStatus): EditableTaskStatus | 'done' {
+  if (status === 'new') return 'todo'
+  if (status === 'in_progress') return 'in_progress'
+  return 'done'
+}
+
+function mapTaskStatusToBackend(status: TaskStatus | EditableTaskStatus): BackendTaskStatus {
+  if (status === 'todo') return 'new'
+  if (status === 'in_progress') return 'in_progress'
+  // Treat both "done" and "overdue" updates as "done" in backend.
+  return 'done'
+}
+
+function toFrontendTask(t: BackendTask): Task {
+  const deadline = t.deadline || t.created_at
+  const baseStatus = mapTaskStatusFromBackend(t.status)
+  const isOverdue = baseStatus !== 'done' && !!t.deadline && new Date(t.deadline).getTime() < Date.now()
+
+  return {
+    id: t.id,
+    user_id: t.user_id,
+    assignee_id: t.assignee?.id || '',
+    creator_id: t.user_id,
+    title: t.title,
+    description: t.description || undefined,
+    status: isOverdue ? 'overdue' : baseStatus,
+    priority: t.priority,
+    deadline,
+    result_format: t.result_format || undefined,
+    work_logs: (t.work_logs || []).map((w) => ({
+      id: w.id || '',
+      content: w.content,
+      duration_minutes: w.duration_minutes ?? 0,
+      timestamp: w.created_at,
+    })),
+    notifications: {
+      accepted: true,
+      reminder_sent: !!t.notification_sent,
+    },
+    tags: t.tags || [],
+    created_at: t.created_at,
+    updated_at: t.updated_at,
+  }
+}
 
 interface UseTasksOptions {
   status?: TaskStatus
   priority?: TaskPriority
+  page?: number
+  pageSize?: number
 }
 
 export function useTasks(options?: UseTasksOptions) {
-  const [tasks] = useState<Task[]>(DEMO_TASKS)
-  const [isLoading] = useState(false)
+  const page = options?.page ?? 1
+  const pageSize = options?.pageSize ?? 100
+
+  const query = useQuery({
+    queryKey: ['tasks', options?.status, options?.priority, page, pageSize],
+    queryFn: async () => {
+      const params = new URLSearchParams()
+      params.set('page', String(page))
+      params.set('page_size', String(pageSize))
+
+      // Backend status values differ; only pass supported ones.
+      if (options?.status && options.status !== 'overdue') {
+        params.set('status', mapTaskStatusToBackend(options.status))
+      }
+      if (options?.priority) params.set('priority', options.priority)
+
+      const result = await api.get<BackendTaskListResponse>(`/tasks?${params.toString()}`)
+      if (!result.success) throw new Error(result.error.message)
+      return result.data.items.map(toFrontendTask)
+    },
+    enabled: api.isAuthenticated(),
+  })
+
+  const tasks = useMemo(() => {
+    const items = query.data || []
+    if (options?.status !== 'overdue') return items
+    return items.filter((t) => t.status === 'overdue')
+  }, [query.data, options?.status])
 
   return {
     tasks,
-    isLoading,
+    isLoading: query.isLoading,
   }
 }
 
 export function useCreateTask() {
-  const [isLoading, setIsLoading] = useState(false)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: TaskCreate): Promise<Task> => {
+      const payload = {
+        title: data.title,
+        description: data.description,
+        assignee_id: data.assignee_id,
+        deadline: data.deadline || data.due_date,
+        priority: data.priority,
+        result_format: data.result_format,
+        tags: data.tags || [],
+      }
 
-  const mutate = useCallback(async (data: TaskCreate): Promise<Task> => {
-    setIsLoading(true)
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 300))
-
-    const newTask: Task = {
-      id: `task-${Date.now()}`,
-      user_id: 'u1',
-      assignee_id: data.assignee_id || 'u1',
-      creator_id: 'u1',
-      title: data.title,
-      description: data.description,
-      status: data.status || 'todo',
-      priority: data.priority || 'medium',
-      deadline: data.deadline || data.due_date || new Date().toISOString(),
-      tags: data.tags || [],
-      source: { type: 'text' },
-      notifications: { accepted: false, reminder_sent: false },
-      work_logs: [],
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }
-
-    setIsLoading(false)
-    return newTask
-  }, [])
-
-  return { mutate, isLoading }
+      const result = await api.post<BackendTask>('/tasks', payload)
+      if (!result.success) throw new Error(result.error.message)
+      return toFrontendTask(result.data)
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['tasks'] })
+    },
+  })
 }
 
 export function useUpdateTask() {
-  const [isLoading, setIsLoading] = useState(false)
-
-  const updateTask = useCallback(
-    async (id: string, data: TaskUpdate): Promise<Task> => {
-      setIsLoading(true)
-      await new Promise((resolve) => setTimeout(resolve, 200))
-      setIsLoading(false)
-
-      return {
-        id,
-        user_id: 'u1',
-        assignee_id: data.assignee_id || 'u1',
-        creator_id: 'u1',
-        title: data.title || '',
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: TaskUpdate }): Promise<Task> => {
+      const payload: Record<string, unknown> = {
+        title: data.title,
         description: data.description,
-        status: data.status || 'todo',
-        priority: data.priority || 'medium',
-        deadline: data.deadline || data.due_date || new Date().toISOString(),
-        tags: data.tags || [],
-        source: { type: 'text' },
-        notifications: { accepted: false, reminder_sent: false },
-        work_logs: [],
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        assignee_id: data.assignee_id,
+        deadline: data.deadline || data.due_date,
+        priority: data.priority,
+        result_format: data.result_format,
+        tags: data.tags,
       }
-    },
-    []
-  )
+      if (data.status) payload.status = mapTaskStatusToBackend(data.status)
 
-  return { updateTask, isLoading }
+      const result = await api.put<BackendTask>(`/tasks/${id}`, payload)
+      if (!result.success) throw new Error(result.error.message)
+      return toFrontendTask(result.data)
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['tasks'] })
+    },
+  })
 }
 
 export function useDeleteTask() {
-  const [isLoading, setIsLoading] = useState(false)
-
-  const mutate = useCallback(async (id: string): Promise<void> => {
-    setIsLoading(true)
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    setIsLoading(false)
-  }, [])
-
-  return { mutate, isLoading }
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string): Promise<void> => {
+      const result = await api.delete<void>(`/tasks/${id}`)
+      if (!result.success) throw new Error(result.error.message)
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['tasks'] })
+    },
+  })
 }
 
 export function useUpdateTaskStatus() {
-  const [isLoading, setIsLoading] = useState(false)
-
-  const mutate = useCallback(
-    async ({ taskId, status }: { taskId: string; status: TaskStatus }): Promise<void> => {
-      setIsLoading(true)
-      await new Promise((resolve) => setTimeout(resolve, 200))
-      setIsLoading(false)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ taskId, status }: { taskId: string; status: TaskStatus }) => {
+      const result = await api.post<BackendTask>(`/tasks/${taskId}/status`, {
+        status: mapTaskStatusToBackend(status),
+      })
+      if (!result.success) throw new Error(result.error.message)
+      return toFrontendTask(result.data)
     },
-    []
-  )
-
-  return { mutate, isLoading }
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['tasks'] })
+    },
+  })
 }

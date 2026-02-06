@@ -1,222 +1,271 @@
 'use client'
 
-import { useState, useCallback } from 'react'
-import type {
-  Business,
-  Product,
-  ProductCreate,
-  Order,
-  OrderCreate,
-  BusinessStats,
-} from '@/types/business'
+import { useMemo } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-// TODO: Заменить на реальные API вызовы с React Query когда будет backend
+import { api } from '@/lib/api'
+import type { Business, Product, ProductCreate, ProductUpdate, Order, OrderStatus, BusinessStats } from '@/types/business'
 
-const DEMO_BUSINESS: Business = {
-  id: 'b1',
-  user_id: 'u1',
-  name: 'Салон красоты "Элегант"',
-  description: 'Профессиональные услуги красоты',
-  contact_phone: '+7 777 999 8888',
-  contact_email: 'elegant@example.com',
-  address: 'г. Алматы, ул. Абая 100',
-  working_hours: {
-    monday: { open: '09:00', close: '20:00' },
-    tuesday: { open: '09:00', close: '20:00' },
-    wednesday: { open: '09:00', close: '20:00' },
-    thursday: { open: '09:00', close: '20:00' },
-    friday: { open: '09:00', close: '20:00' },
-    saturday: { open: '10:00', close: '18:00' },
-    sunday: { open: '10:00', close: '18:00', is_closed: true },
-  },
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
+interface BackendBusiness {
+  user_id: string
+  name: string
+  description?: string | null
+  industry?: string | null
+  address?: string | null
+  phone?: string | null
+  email?: string | null
+  website?: string | null
+  created_at: string
+  updated_at: string
 }
 
-const DEMO_PRODUCTS: Product[] = [
-  {
-    id: 'p1',
-    business_id: 'b1',
-    name: 'Стрижка женская',
-    description: 'Стрижка с укладкой',
-    price: 5000,
-    currency: 'KZT',
-    duration_minutes: 60,
-    is_active: true,
-    category: 'Стрижки',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'p2',
-    business_id: 'b1',
-    name: 'Маникюр',
-    description: 'Классический маникюр с покрытием',
-    price: 3500,
-    currency: 'KZT',
-    duration_minutes: 45,
-    is_active: true,
-    category: 'Ногти',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'p3',
-    business_id: 'b1',
-    name: 'Окрашивание',
-    description: 'Окрашивание волос',
-    price: 15000,
-    currency: 'KZT',
-    duration_minutes: 120,
-    is_active: true,
-    category: 'Окрашивание',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'p4',
-    business_id: 'b1',
-    name: 'Массаж лица',
-    description: 'Расслабляющий массаж',
-    price: 4000,
-    currency: 'KZT',
-    duration_minutes: 30,
-    is_active: false,
-    category: 'Уход',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-]
+interface BackendProduct {
+  id: string
+  user_id: string
+  name: string
+  description?: string | null
+  price: number
+  currency: string
+  sku?: string | null
+  active: boolean
+  tags: string[]
+  created_at: string
+  updated_at: string
+}
 
-const DEMO_ORDERS: Order[] = [
-  {
-    id: 'o1',
-    business_id: 'b1',
-    contact_id: 'c1',
-    contact_name: 'Мария Иванова',
-    contact_phone: '+7 777 234 5678',
-    products: [{ product_id: 'p1', product_name: 'Стрижка женская', quantity: 1, price: 5000 }],
-    total: 5000,
-    currency: 'KZT',
-    status: 'pending',
-    scheduled_at: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'o2',
-    business_id: 'b1',
-    contact_name: 'Анна Петрова',
-    contact_phone: '+7 777 345 6789',
-    products: [
-      { product_id: 'p1', product_name: 'Стрижка женская', quantity: 1, price: 5000 },
-      { product_id: 'p2', product_name: 'Маникюр', quantity: 1, price: 3500 },
-    ],
-    total: 8500,
-    currency: 'KZT',
-    status: 'confirmed',
-    scheduled_at: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(),
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'o3',
-    business_id: 'b1',
-    contact_name: 'Елена Сидорова',
-    contact_phone: '+7 777 456 7890',
-    products: [{ product_id: 'p3', product_name: 'Окрашивание', quantity: 1, price: 15000 }],
-    total: 15000,
-    currency: 'KZT',
-    status: 'completed',
-    created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-]
+interface BackendOrderItem {
+  product_id?: string | null
+  name: string
+  quantity: number
+  price: number
+  currency: string
+}
+
+interface BackendOrder {
+  id: string
+  user_id: string
+  contact_id?: string | null
+  items: BackendOrderItem[]
+  status: string
+  total: number
+  currency: string
+  notes?: string | null
+  created_at: string
+  updated_at: string
+}
+
+function toFrontendBusiness(b: BackendBusiness): Business {
+  return {
+    id: b.user_id,
+    user_id: b.user_id,
+    name: b.name,
+    description: b.description || undefined,
+    contact_phone: b.phone || undefined,
+    contact_email: b.email || undefined,
+    address: b.address || undefined,
+    created_at: b.created_at,
+    updated_at: b.updated_at,
+  }
+}
+
+function toFrontendProduct(p: BackendProduct): Product {
+  return {
+    id: p.id,
+    business_id: p.user_id,
+    name: p.name,
+    description: p.description || undefined,
+    price: p.price,
+    currency: p.currency,
+    is_active: !!p.active,
+    created_at: p.created_at,
+    updated_at: p.updated_at,
+  }
+}
+
+function mapOrderStatus(status: string): OrderStatus {
+  const s = (status || '').toLowerCase()
+  if (s === 'confirmed') return 'confirmed'
+  if (s === 'completed' || s === 'done') return 'completed'
+  if (s === 'cancelled' || s === 'canceled') return 'cancelled'
+  return 'pending'
+}
+
+function toBackendOrderStatus(status: OrderStatus): string {
+  if (status === 'pending') return 'new'
+  return status
+}
+
+function toFrontendOrder(o: BackendOrder): Order {
+  return {
+    id: o.id,
+    business_id: o.user_id,
+    contact_id: o.contact_id || undefined,
+    contact_name: '',
+    contact_phone: '',
+    products: (o.items || []).map((it) => ({
+      product_id: it.product_id || '',
+      product_name: it.name,
+      quantity: it.quantity,
+      price: it.price,
+    })),
+    total: o.total,
+    currency: o.currency,
+    status: mapOrderStatus(o.status),
+    notes: o.notes || undefined,
+    created_at: o.created_at,
+    updated_at: o.updated_at,
+  }
+}
 
 export function useBusiness() {
-  const [business, setBusiness] = useState<Business | null>(DEMO_BUSINESS)
-  const [isLoading, setIsLoading] = useState(false)
+  const query = useQuery({
+    queryKey: ['business'],
+    queryFn: async () => {
+      const result = await api.get<BackendBusiness>('/business')
+      if (!result.success) {
+        // If no profile yet, treat as empty.
+        if (result.error.code === 'NOT_FOUND') return null
+        throw new Error(result.error.message)
+      }
+      return toFrontendBusiness(result.data)
+    },
+    enabled: api.isAuthenticated(),
+  })
 
-  return { business, setBusiness, isLoading }
+  return {
+    business: query.data || null,
+    isLoading: query.isLoading,
+  }
 }
 
 export function useProducts() {
-  const [products, setProducts] = useState<Product[]>(DEMO_PRODUCTS)
-  const [isLoading, setIsLoading] = useState(false)
+  const qc = useQueryClient()
 
-  const createProduct = useCallback(async (data: ProductCreate) => {
-    const newProduct: Product = {
-      ...data,
-      id: `p-${Date.now()}`,
-      business_id: 'b1',
-      currency: data.currency || 'KZT',
-      is_active: data.is_active ?? true,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }
-    setProducts((prev) => [...prev, newProduct])
-    return newProduct
-  }, [])
+  const query = useQuery({
+    queryKey: ['business', 'products'],
+    queryFn: async () => {
+      const result = await api.get<BackendProduct[]>('/business/products?page=1&page_size=100')
+      if (!result.success) throw new Error(result.error.message)
+      return result.data.map(toFrontendProduct)
+    },
+    enabled: api.isAuthenticated(),
+  })
 
-  const updateProduct = useCallback(async (id: string, data: Partial<ProductCreate>) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? { ...p, ...data, updated_at: new Date().toISOString() }
-          : p
-      )
-    )
-  }, [])
+  const createMutation = useMutation({
+    mutationFn: async (data: ProductCreate) => {
+      const payload = {
+        name: data.name,
+        description: data.description,
+        price: data.price,
+        currency: data.currency || 'USD',
+        active: data.is_active ?? true,
+      }
+      const result = await api.post<BackendProduct>('/business/products', payload)
+      if (!result.success) throw new Error(result.error.message)
+      return toFrontendProduct(result.data)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['business', 'products'] }),
+  })
 
-  const deleteProduct = useCallback(async (id: string) => {
-    setProducts((prev) => prev.filter((p) => p.id !== id))
-  }, [])
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: ProductUpdate }) => {
+      const payload: Record<string, unknown> = {
+        name: data.name,
+        description: data.description,
+        price: data.price,
+        currency: data.currency,
+      }
+      if (data.is_active !== undefined) payload.active = data.is_active
 
-  const toggleActive = useCallback(async (id: string) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? { ...p, is_active: !p.is_active, updated_at: new Date().toISOString() }
-          : p
-      )
-    )
-  }, [])
+      const result = await api.put<BackendProduct>(`/business/products/${id}`, payload)
+      if (!result.success) throw new Error(result.error.message)
+      return toFrontendProduct(result.data)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['business', 'products'] }),
+  })
 
-  return { products, setProducts, createProduct, updateProduct, deleteProduct, toggleActive, isLoading }
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const result = await api.delete<void>(`/business/products/${id}`)
+      if (!result.success) throw new Error(result.error.message)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['business', 'products'] }),
+  })
+
+  return {
+    products: query.data || [],
+    isLoading: query.isLoading,
+    createProduct: (data: ProductCreate) => void createMutation.mutate(data),
+    updateProduct: (id: string, data: ProductUpdate) => void updateMutation.mutate({ id, data }),
+    deleteProduct: (id: string) => void deleteMutation.mutate(id),
+    toggleActive: (id: string) => {
+      const p = (query.data || []).find((x) => x.id === id)
+      if (!p) return
+      void updateMutation.mutate({ id, data: { is_active: !p.is_active } })
+    },
+  }
 }
 
 export function useOrders() {
-  const [orders, setOrders] = useState<Order[]>(DEMO_ORDERS)
-  const [isLoading, setIsLoading] = useState(false)
+  const qc = useQueryClient()
 
-  const updateOrderStatus = useCallback(
-    async (id: string, status: Order['status']) => {
-      setOrders((prev) =>
-        prev.map((o) =>
-          o.id === id
-            ? { ...o, status, updated_at: new Date().toISOString() }
-            : o
-        )
-      )
+  const query = useQuery({
+    queryKey: ['business', 'orders'],
+    queryFn: async () => {
+      const result = await api.get<BackendOrder[]>('/business/orders?page=1&page_size=100')
+      if (!result.success) throw new Error(result.error.message)
+      return result.data.map(toFrontendOrder)
     },
-    []
-  )
+    enabled: api.isAuthenticated(),
+  })
 
-  return { orders, setOrders, updateOrderStatus, isLoading }
+  const updateStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: OrderStatus }) => {
+      const result = await api.put<BackendOrder>(`/business/orders/${id}`, { status: toBackendOrderStatus(status) })
+      if (!result.success) throw new Error(result.error.message)
+      return toFrontendOrder(result.data)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['business', 'orders'] }),
+  })
+
+  return {
+    orders: query.data || [],
+    isLoading: query.isLoading,
+    updateOrderStatus: (id: string, status: OrderStatus) => void updateStatusMutation.mutate({ id, status }),
+  }
 }
 
 export function useBusinessStats(): BusinessStats {
-  const { products } = useProducts()
-  const { orders } = useOrders()
+  const productsQuery = useQuery({
+    queryKey: ['business', 'products'],
+    queryFn: async () => {
+      const result = await api.get<BackendProduct[]>('/business/products?page=1&page_size=100')
+      if (!result.success) throw new Error(result.error.message)
+      return result.data.map(toFrontendProduct)
+    },
+    enabled: api.isAuthenticated(),
+  })
 
-  return {
-    total_products: products.length,
-    active_products: products.filter((p) => p.is_active).length,
-    total_orders: orders.length,
-    pending_orders: orders.filter((o) => o.status === 'pending').length,
-    completed_orders: orders.filter((o) => o.status === 'completed').length,
-    total_revenue: orders
-      .filter((o) => o.status === 'completed')
-      .reduce((acc, o) => acc + o.total, 0),
-  }
+  const ordersQuery = useQuery({
+    queryKey: ['business', 'orders'],
+    queryFn: async () => {
+      const result = await api.get<BackendOrder[]>('/business/orders?page=1&page_size=100')
+      if (!result.success) throw new Error(result.error.message)
+      return result.data.map(toFrontendOrder)
+    },
+    enabled: api.isAuthenticated(),
+  })
+
+  return useMemo(() => {
+    const products = productsQuery.data || []
+    const orders = ordersQuery.data || []
+    return {
+      total_products: products.length,
+      active_products: products.filter((p) => p.is_active).length,
+      total_orders: orders.length,
+      pending_orders: orders.filter((o) => o.status === 'pending').length,
+      completed_orders: orders.filter((o) => o.status === 'completed').length,
+      total_revenue: orders.filter((o) => o.status === 'completed').reduce((acc, o) => acc + o.total, 0),
+    }
+  }, [productsQuery.data, ordersQuery.data])
 }

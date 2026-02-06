@@ -133,23 +133,37 @@ services:
   # WhatsApp (Evolution API v2)
   # ===========================================
   evolution:
-    image: atendai/evolution-api:v2.1.1
+    # Official image per https://github.com/EvolutionAPI/evolution-api
+    image: evoapicloud/evolution-api:latest
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      # Avoid common host-port conflicts (some machines already have nginx/apache on 8080).
+      - "8083:8080"
     environment:
+      # Internal URL used by Evolution itself (port inside container is 8080).
       - SERVER_URL=http://localhost:8080
       - AUTHENTICATION_API_KEY=famai-dev-key-change-in-production
+      # Avoid IPv6 edge-cases during WhatsApp websocket connection from containers.
+      - NODE_OPTIONS=--dns-result-order=ipv4first
       - DATABASE_PROVIDER=postgresql
       - DATABASE_CONNECTION_URI=postgresql://evolution:evolution_dev_password@postgres-evolution:5432/evolution
       - CACHE_REDIS_ENABLED=true
       - CACHE_REDIS_URI=redis://redis:6379/1
       - CACHE_REDIS_PREFIX_KEY=evolution
-      - LOG_LEVEL=WARN
+      # Show at least ERROR/WARN/INFO logs so QR/connection failures are visible during dev.
+      - LOG_LEVEL=ERROR,WARN,INFO,DEBUG,WEBHOOKS
+      - LOG_BAILEYS=trace
       - DEL_INSTANCE=false
       - WEBHOOK_GLOBAL_ENABLED=true
       - WEBHOOK_GLOBAL_URL=http://backend:8000/api/v1/whatsapp/webhook
+      # Ensure QR + connection + error events are forwarded to our backend webhook.
+      - WEBHOOK_EVENTS_QRCODE_UPDATED=true
+      - WEBHOOK_EVENTS_CONNECTION_UPDATE=true
+      - WEBHOOK_EVENTS_ERRORS=true
+      - WEBHOOK_EVENTS_ERRORS_WEBHOOK=http://backend:8000/api/v1/whatsapp/webhook
       - CONFIG_SESSION_PHONE_CLIENT=FamAI
+      - CONFIG_SESSION_PHONE_NAME=Chrome
+      # Leave VERSION unset to let the provider choose a compatible WhatsApp Web version.
     depends_on:
       postgres-evolution:
         condition: service_healthy

@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Eye, EyeOff, UserPlus, Loader2, Zap } from "lucide-react"
+import { Eye, EyeOff, UserPlus, Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -62,22 +62,6 @@ const registerSchema = z.object({
 
 type RegisterFormData = z.infer<typeof registerSchema>
 
-// Тестовые данные для быстрого заполнения
-const TEST_USERS = [
-  {
-    name: "Иван Петров",
-    email: "ivan@test.com",
-    phone: "+77771234567",
-    password: "Test1234!",
-  },
-  {
-    name: "Мария Сидорова",
-    email: "maria@test.com",
-    phone: "+77779876543",
-    password: "Demo5678!",
-  },
-]
-
 export default function RegisterPage() {
   const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
@@ -98,19 +82,6 @@ export default function RegisterPage() {
       confirmPassword: "",
     },
   })
-
-  // Быстрое заполнение тестовыми данными
-  function fillTestData(index: number) {
-    const user = TEST_USERS[index]
-    if (user) {
-      form.setValue("name", user.name)
-      form.setValue("email", user.email)
-      form.setValue("phone", user.phone)
-      form.setValue("password", user.password)
-      form.setValue("confirmPassword", user.password)
-      clearError()
-    }
-  }
 
   async function onSubmit(data: RegisterFormData) {
     clearError()
@@ -304,30 +275,6 @@ export default function RegisterPage() {
                 "Зарегистрироваться"
               )}
             </Button>
-
-            {/* Кнопки быстрого заполнения для разработки */}
-            {process.env.NODE_ENV === "development" && (
-              <div className="space-y-2 rounded-lg border border-dashed border-slate-700 p-3">
-                <p className="text-center text-xs text-slate-500">
-                  <Zap className="mr-1 inline size-3" />
-                  Быстрое заполнение (dev)
-                </p>
-                <div className="flex gap-2">
-                  {TEST_USERS.map((user, index) => (
-                    <Button
-                      key={index}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 border-slate-700 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
-                      onClick={() => fillTestData(index)}
-                    >
-                      {user.name.split(" ")[0]}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
           </form>
         </Form>
       </CardContent>

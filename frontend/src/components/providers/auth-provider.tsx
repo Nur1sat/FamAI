@@ -10,10 +10,20 @@ interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps) {
   const initialize = useAuthStore((state) => state.initialize)
   const isInitialized = useAuthStore((state) => state.isInitialized)
+  const logout = useAuthStore((state) => state.logout)
 
   useEffect(() => {
     initialize()
   }, [initialize])
+
+  useEffect(() => {
+    function onUnauthorized() {
+      logout()
+    }
+
+    window.addEventListener("famai:unauthorized", onUnauthorized)
+    return () => window.removeEventListener("famai:unauthorized", onUnauthorized)
+  }, [logout])
 
   // Показываем loading пока не инициализировались
   if (!isInitialized) {

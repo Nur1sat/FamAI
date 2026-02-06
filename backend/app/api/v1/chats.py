@@ -3,11 +3,18 @@ from typing import Optional
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, status, Query
+from loguru import logger
 
 from app.api.deps import CurrentUser
 from app.models.chat import ChatResponse, ChatListResponse
 from app.models.message import MessageCreate, MessageResponse, MessageListResponse, MessageType
 from app.services import chat_service, message_service
+from app.db.mongodb import get_database
+from app.db.repositories.contact_repo import contact_repo
+from app.db.repositories.message_repo import message_repo
+from app.integrations.whatsapp.client import EvolutionAPIClient
+from app.models.message import MessageStatus
+from app.services.whatsapp_instance_service import get_user_instance_name
 
 router = APIRouter()
 
@@ -188,6 +195,64 @@ async def send_message(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Chat not found",
         )
+
+    # Try to send to WhatsApp (best-effort) so the app is not "mock-only".
+    # If sending fails, keep the message but mark it as failed.
+    try:
+        if message_data.message_type != MessageType.TEXT:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Only text messages are supported for WhatsApp sending right now",
+            )
+
+        db = get_database()
+        instance = await db.whatsapp_instances.find_one({"user_id": current_user.id})
+        instance_name = instance.get("instance_name") if instance else None
+        state = instance.get("connection_state") if instance else None
+
+        if not isinstance(instance_name, str) or not instance_name.strip():
+            instance_name = await get_user_instance_name(current_user.id)
+
+        if not isinstance(instance_name, str) or not instance_name.strip() or state != "open":
+            raise RuntimeError("WhatsApp is not connected")
+
+        chat_doc = await chat_service.get_chat(chat_id, current_user.id)
+        if not chat_doc:
+            raise RuntimeError("Chat not found after create")
+
+        contact = await contact_repo.find_by_id(chat_doc.contact_id, current_user.id)
+        if not contact:
+            raise RuntimeError("Contact not found")
+
+        phone = contact.get("phone")
+        if not isinstance(phone, str) or not phone.strip():
+            raise RuntimeError("Contact phone is missing")
+
+        client = EvolutionAPIClient(instance_name)
+        result = await client.send_text_message(phone, message_data.content)
+
+        # Extract WhatsApp message id from Evolution response (best-effort).
+        wa_id = None
+        if isinstance(result, dict):
+            key = result.get("key")
+            if isinstance(key, dict):
+                wa_id = key.get("id") or key.get("messageId")
+            wa_id = wa_id or result.get("id") or result.get("messageId")
+
+        updated = await message_repo.update_delivery_info(
+            message.id,
+            status=MessageStatus.SENT,
+            whatsapp_message_id=wa_id if isinstance(wa_id, str) else None,
+        )
+        if updated:
+            message = message_service.doc_to_response(updated)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.warning(f"WhatsApp send failed for chat {chat_id}: {e}")
+        updated = await message_repo.update_delivery_info(message.id, status=MessageStatus.FAILED)
+        if updated:
+            message = message_service.doc_to_response(updated)
 
     # Broadcast to WebSocket connections
     from app.api.v1.websocket import broadcast_new_message

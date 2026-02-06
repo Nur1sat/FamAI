@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { useAuthStore } from "@/stores/auth-store"
 import { ROUTES } from "@/lib/constants"
+import { useWhatsAppStatus } from "@/hooks/use-whatsapp"
 
 interface SettingsItem {
   title: string
@@ -34,49 +35,55 @@ interface SettingsItem {
   badge?: string
 }
 
-const settingsItems: SettingsItem[] = [
-  {
-    title: "Профиль",
-    description: "Имя, email, телефон",
-    href: "/settings/profile",
-    icon: User,
-  },
-  {
-    title: "WhatsApp",
-    description: "Подключение и настройки",
-    href: ROUTES.SETTINGS_WHATSAPP,
-    icon: Smartphone,
-    badge: "Подключено",
-  },
-  {
-    title: "Уведомления",
-    description: "Push, email, звонки",
-    href: "/settings/notifications",
-    icon: Bell,
-  },
-  {
-    title: "AI Ассистент",
-    description: "Автоответы и стиль",
-    href: "/settings/ai",
-    icon: Bot,
-  },
-  {
-    title: "Внешний вид",
-    description: "Тема и язык",
-    href: "/settings/appearance",
-    icon: Palette,
-  },
-  {
-    title: "Безопасность",
-    description: "Пароль и 2FA",
-    href: "/settings/security",
-    icon: Shield,
-  },
-]
-
 export default function SettingsPage() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
+  const { data: whatsappStatus } = useWhatsAppStatus()
+
+  const settingsItems: SettingsItem[] = [
+    {
+      title: "Профиль",
+      description: "Имя, email, телефон",
+      href: "/settings/profile",
+      icon: User,
+    },
+    {
+      title: "WhatsApp",
+      description: "Подключение и настройки",
+      href: ROUTES.SETTINGS_WHATSAPP,
+      icon: Smartphone,
+      badge:
+        whatsappStatus?.status === "connected"
+          ? "Подключено"
+          : whatsappStatus?.status === "connecting"
+            ? "Подключается"
+            : "Не подключено",
+    },
+    {
+      title: "Уведомления",
+      description: "Push, email, звонки",
+      href: "/settings/notifications",
+      icon: Bell,
+    },
+    {
+      title: "AI Ассистент",
+      description: "Автоответы и стиль",
+      href: "/settings/ai",
+      icon: Bot,
+    },
+    {
+      title: "Внешний вид",
+      description: "Тема и язык",
+      href: "/settings/appearance",
+      icon: Palette,
+    },
+    {
+      title: "Безопасность",
+      description: "Пароль и 2FA",
+      href: "/settings/security",
+      icon: Shield,
+    },
+  ]
 
   const initials = user?.name
     ?.split(" ")

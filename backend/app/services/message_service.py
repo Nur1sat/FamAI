@@ -52,10 +52,12 @@ async def create_message(
     content: str,
     message_type: MessageType = MessageType.TEXT,
     media: Optional[dict] = None,
+    wa_payload: Optional[dict] = None,
     reply_to_id: Optional[str] = None,
     whatsapp_message_id: Optional[str] = None,
     ai_generated: bool = False,
     is_from_me: bool = True,
+    timestamp: Optional[datetime] = None,
 ) -> Optional[MessageResponse]:
     """Create a new message."""
     # Get chat to verify ownership and get contact_id
@@ -65,6 +67,7 @@ async def create_message(
 
     contact_id = chat["contact_id"]
     now = datetime.now(timezone.utc)
+    ts = timestamp or now
 
     doc = await message_repo.create(
         chat_id=chat_id,
@@ -74,9 +77,11 @@ async def create_message(
         message_type=message_type,
         is_from_me=is_from_me,
         media=media,
+        wa_payload=wa_payload,
         reply_to_id=reply_to_id,
         whatsapp_message_id=whatsapp_message_id,
         ai_generated=ai_generated,
+        timestamp=ts,
     )
 
     # Update chat's last message
@@ -86,7 +91,7 @@ async def create_message(
         message=content,
         message_type=message_type.value,
         is_from_me=is_from_me,
-        timestamp=now,
+        timestamp=ts,
     )
 
     return doc_to_response(doc)
@@ -156,6 +161,7 @@ async def create_incoming_message(
     content: str,
     message_type: MessageType = MessageType.TEXT,
     media: Optional[dict] = None,
+    wa_payload: Optional[dict] = None,
     whatsapp_message_id: Optional[str] = None,
 ) -> Optional[MessageResponse]:
     """Create an incoming message from a contact."""
@@ -170,6 +176,7 @@ async def create_incoming_message(
         content=content,
         message_type=message_type,
         media=media,
+        wa_payload=wa_payload,
         whatsapp_message_id=whatsapp_message_id,
         is_from_me=False,
     )

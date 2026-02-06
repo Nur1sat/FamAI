@@ -11,6 +11,8 @@ from loguru import logger
 
 from app.core.config import settings
 from app.api.v1 import router as api_router
+from app.api.compat import router as compat_router
+from app.api.v1.websocket import router as websocket_router
 from app.core.errors import (
     http_exception_handler,
     validation_exception_handler,
@@ -79,6 +81,10 @@ app.add_middleware(
 
 # Include API router
 app.include_router(api_router, prefix="/api/v1")
+# WebSocket alias at root (keeps compatibility with clients that use `/ws`).
+app.include_router(websocket_router)
+# Compatibility routes (for older/alternative frontends that call /api/login etc.)
+app.include_router(compat_router, prefix="/api")
 
 
 @app.get("/health")

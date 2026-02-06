@@ -311,6 +311,9 @@ backend/sprint-X-*      # Ветки для спринтов
   - import_contacts_from_whatsapp()
   ```
 
+  **Примечание (dev):** в текущей реализации исторические сообщения импортируются через API endpoint
+  `POST /api/v1/whatsapp/import-history` (см. `app/services/whatsapp_history_service.py`).
+
 - [ ] **4.5** Contact Import
   ```python
   # POST /contacts/import/whatsapp

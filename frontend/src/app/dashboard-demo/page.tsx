@@ -58,7 +58,7 @@ const DEMO_ACTIVITIES: ActivityItem[] = [
   {
     id: '5',
     type: 'message',
-    title: 'Мама написала',
+    title: 'Новое сообщение',
     description: 'Не забудь завтра позвонить бабушке',
     timestamp: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
   },

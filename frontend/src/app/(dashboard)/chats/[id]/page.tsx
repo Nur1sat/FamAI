@@ -10,87 +10,8 @@ import { ChatHeader } from "@/components/chats/chat-header"
 import { MessageBubble, DateDivider } from "@/components/chats/message-bubble"
 import { MessageInput } from "@/components/chats/message-input"
 import { useChatStore } from "@/stores/chat-store"
-import type { Chat, Message, AISuggestion } from "@/types"
-
-// Sample data for development
-const sampleChat: Chat = {
-  id: "1",
-  contact_id: "c1",
-  contact_name: "Мама",
-  contact_phone: "+77771111111",
-  unread_count: 0,
-  is_pinned: true,
-  is_muted: false,
-  is_archived: false,
-  auto_reply_enabled: true,
-  updated_at: new Date().toISOString(),
-}
-
-const sampleMessages: Message[] = [
-  {
-    id: "m1",
-    chat_id: "1",
-    text: "Привет, сынок! Как дела?",
-    is_from_me: false,
-    status: "read",
-    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "m2",
-    chat_id: "1",
-    text: "Привет, мам! Всё хорошо, работаю над проектом 💻",
-    is_from_me: true,
-    status: "read",
-    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000 + 5 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "m3",
-    chat_id: "1",
-    text: "Не забудь поесть! И не сиди допоздна 😊",
-    is_from_me: false,
-    status: "read",
-    timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "m4",
-    chat_id: "1",
-    text: "Хорошо, мам 👍 Скоро закончу и поем",
-    is_from_me: true,
-    status: "read",
-    timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000 + 2 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "m5",
-    chat_id: "1",
-    text: "В субботу приедешь к нам? Папа плов готовит",
-    is_from_me: false,
-    status: "read",
-    timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "m6",
-    chat_id: "1",
-    text: "Как дела, сынок? Что делаешь?",
-    is_from_me: false,
-    status: "read",
-    timestamp: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
-  },
-]
-
-const sampleSuggestions: AISuggestion[] = [
-  {
-    id: "s1",
-    text: "Да, мам, обязательно приеду! Соскучился 😊",
-    confidence: 0.95,
-    style: "warm",
-  },
-  {
-    id: "s2",
-    text: "Конечно приеду, ещё и торт куплю!",
-    confidence: 0.85,
-    style: "friendly",
-  },
-]
+import { useChat, useMarkAsRead, useMessages, useMuteChat, useSendMessage } from "@/hooks/use-chats"
+import type { Message, AISuggestion } from "@/types"
 
 export default function ChatDetailPage() {
   const params = useParams()
@@ -100,28 +21,30 @@ export default function ChatDetailPage() {
   const setActiveChat = useChatStore((s) => s.setActiveChat)
   const setReplyTo = useChatStore((s) => s.setReplyTo)
   const aiSuggestions = useChatStore((s) => s.aiSuggestions)
-  const setAISuggestions = useChatStore((s) => s.setAISuggestions)
   const clearAISuggestions = useChatStore((s) => s.clearAISuggestions)
 
-  // TODO: Use real API
-  // const { data: chat, isLoading: chatLoading } = useChat(chatId)
-  // const { data: messagesData, isLoading: messagesLoading, fetchNextPage, hasNextPage } = useMessages(chatId)
-  // const sendMessage = useSendMessage()
-  // const markAsRead = useMarkAsRead()
+  const { data: chat, isLoading: chatLoading } = useChat(chatId)
+  const { data: messagesPages, isLoading: messagesLoading } = useMessages(chatId, 50)
+  const sendMessage = useSendMessage()
+  const markAsRead = useMarkAsRead()
+  const muteChat = useMuteChat()
 
-  const chat = sampleChat
-  const messages = sampleMessages
+  const messages = (messagesPages?.pages || []).flat()
 
   useEffect(() => {
     setActiveChat(chatId)
-    // Simulate AI suggestions
-    setAISuggestions(sampleSuggestions)
 
     return () => {
       setActiveChat(null)
       clearAISuggestions()
     }
-  }, [chatId, setActiveChat, setAISuggestions, clearAISuggestions])
+  }, [chatId, setActiveChat, clearAISuggestions])
+
+  useEffect(() => {
+    if (chat?.unread_count && chat.unread_count > 0) {
+      markAsRead.mutate(chatId)
+    }
+  }, [chat?.unread_count, chatId, markAsRead])
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -130,10 +53,13 @@ export default function ChatDetailPage() {
     }
   }, [messages])
 
-  const handleSend = (text: string) => {
-    // sendMessage.mutate({ chat_id: chatId, text })
-    toast.success("Сообщение отправлено (демо)")
-    clearAISuggestions()
+  const handleSend = async (text: string) => {
+    try {
+      await sendMessage.mutateAsync({ chat_id: chatId, text })
+      clearAISuggestions()
+    } catch (e: any) {
+      toast.error(e?.message || "Не удалось отправить сообщение")
+    }
   }
 
   const handleReply = (message: Message) => {
@@ -150,18 +76,17 @@ export default function ChatDetailPage() {
   }
 
   const handleMute = (muted: boolean) => {
-    // muteChat.mutate({ chatId, muted })
-    toast.success(muted ? "Уведомления отключены" : "Уведомления включены")
+    muteChat.mutate({ chatId, muted })
   }
 
   const handleArchive = (archived: boolean) => {
-    // archiveChat.mutate({ chatId, archived })
-    toast.success("Чат архивирован")
+    toast.message("Архивация пока не реализована")
   }
 
-  if (!chat) {
+  if (chatLoading || messagesLoading) {
     return <ChatDetailSkeleton />
   }
+  if (!chat) return <ChatDetailSkeleton />
 
   // Group messages by date
   const groupedMessages = groupMessagesByDate(messages)

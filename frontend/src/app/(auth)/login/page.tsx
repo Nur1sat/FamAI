@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Eye, EyeOff, LogIn, Loader2, Zap } from "lucide-react"
+import { Eye, EyeOff, LogIn, Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -42,13 +42,6 @@ const loginSchema = z.object({
 
 type LoginFormData = z.infer<typeof loginSchema>
 
-// Тестовые данные для быстрого входа
-const TEST_CREDENTIALS = [
-  { email: "ivan@test.com", password: "Test1234!", label: "Иван" },
-  { email: "maria@test.com", password: "Demo5678!", label: "Мария" },
-  { email: "demo@famai.app", password: "Demo1234!", label: "Демо" },
-]
-
 export default function LoginPage() {
   const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
@@ -65,16 +58,6 @@ export default function LoginPage() {
       password: "",
     },
   })
-
-  // Быстрое заполнение тестовыми данными
-  function fillTestData(index: number) {
-    const cred = TEST_CREDENTIALS[index]
-    if (cred) {
-      form.setValue("email", cred.email)
-      form.setValue("password", cred.password)
-      clearError()
-    }
-  }
 
   async function onSubmit(data: LoginFormData) {
     clearError()
@@ -179,30 +162,6 @@ export default function LoginPage() {
                 "Войти"
               )}
             </Button>
-
-            {/* Кнопки быстрого входа для разработки */}
-            {process.env.NODE_ENV === "development" && (
-              <div className="space-y-2 rounded-lg border border-dashed border-slate-700 p-3">
-                <p className="text-center text-xs text-slate-500">
-                  <Zap className="mr-1 inline size-3" />
-                  Быстрый вход (dev)
-                </p>
-                <div className="flex gap-2">
-                  {TEST_CREDENTIALS.map((cred, index) => (
-                    <Button
-                      key={index}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 border-slate-700 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
-                      onClick={() => fillTestData(index)}
-                    >
-                      {cred.label}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
           </form>
         </Form>
       </CardContent>

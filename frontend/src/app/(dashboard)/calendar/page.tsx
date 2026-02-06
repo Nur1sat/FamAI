@@ -36,8 +36,8 @@ export default function CalendarPage() {
   // Получаем контакты для селектора
   const { data: contactsData } = useContacts({ per_page: 100 })
   const contacts = useMemo(() => {
-    if (!contactsData?.data) return []
-    return contactsData.data.map((contact) => ({
+    if (!contactsData?.items) return []
+    return contactsData.items.map((contact) => ({
       id: contact.id,
       name: contact.name,
       phone: contact.phone,
@@ -69,7 +69,7 @@ export default function CalendarPage() {
   }
 
   const handleUpdateEvent = (id: string, data: EventCreate) => {
-    updateEvent.mutate(id, data)
+    updateEvent.mutate({ id, data })
     setEditDialogOpen(false)
     setEditingEvent(null)
   }
@@ -123,7 +123,7 @@ export default function CalendarPage() {
             initialDate={createDialogDate}
             contacts={contacts}
             onSubmit={handleCreateEvent}
-            isLoading={createEvent.isLoading}
+            isLoading={createEvent.isPending}
             trigger={
               <Button className="gap-2">
                 <Plus className="size-4" />
@@ -175,7 +175,7 @@ export default function CalendarPage() {
           event={editingEvent}
           contacts={contacts}
           onSubmit={handleUpdateEvent}
-          isLoading={updateEvent.isLoading}
+          isLoading={updateEvent.isPending}
         />
       )}
     </div>

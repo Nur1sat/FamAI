@@ -12,7 +12,8 @@ APP_NAME=FamAI
 APP_ENV=production
 APP_URL=https://famai.example.com
 API_URL=https://api.famai.example.com
-WS_URL=wss://api.famai.example.com/ws
+WS_URL=wss://api.famai.example.com/api/v1/ws
+# WebSocket endpoint is also available at `/ws` (compat).
 
 # Security
 JWT_SECRET=your-super-secret-jwt-key-min-32-chars

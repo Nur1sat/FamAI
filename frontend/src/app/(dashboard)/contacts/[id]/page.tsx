@@ -42,67 +42,14 @@ import { WarmthBadge } from "@/components/contacts/warmth-indicator"
 import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { ROUTES } from "@/lib/constants"
 import { formatPhone, formatDate } from "@/lib/utils"
-import type { Contact } from "@/types"
-
-// Sample contact for development
-const sampleContact: Contact = {
-  id: "1",
-  user_id: "user_1",
-  name: "Александр Петров",
-  phone: "+77771234567",
-  whatsapp_id: "77771234567@s.whatsapp.net",
-  avatar_url: undefined,
-  tags: ["друг", "одногруппник", "IT", "рыбалка"],
-  relationship_type: "friend",
-  closeness: "close",
-  birthday: { day: 15, month: 3, year: 1995 },
-  interests: ["рыбалка", "футбол", "программирование"],
-  social_status: "working",
-  occupation: "Senior Developer at Google",
-  location: { city: "Алматы", district: "Бостандык" },
-  family_status: { married: true, has_children: true, children_count: 2 },
-  health_notes: "Аллергия на орехи",
-  communication_style: "warm",
-  taboo_topics: ["политика"],
-  warmth: {
-    score: 85,
-    status: "green",
-    last_interaction: new Date().toISOString(),
-  },
-  debts: [
-    {
-      id: "debt_1",
-      type: "owes_me",
-      amount: 5000,
-      currency: "KZT",
-      description: "За обед",
-      date: "2026-01-10T12:00:00Z",
-    },
-  ],
-  auto_reply: { enabled: true, mode: "prompter" },
-  ai_learned_style: {
-    avg_message_length: 45,
-    emoji_frequency: 0.3,
-    typical_greetings: ["Привет!", "Салем"],
-    tone: "friendly",
-  },
-  is_fraud: false,
-  fraud_suspicion: false,
-  is_paused: false,
-  notes: "Познакомились на конференции в 2020 году",
-  created_at: "2026-01-01T10:00:00Z",
-  updated_at: "2026-01-13T10:00:00Z",
-}
+import { useContactDetails } from "@/hooks/use-contacts"
 
 export default function ContactDetailPage() {
   const params = useParams()
   const router = useRouter()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
 
-  // TODO: Use real API
-  // const { data: contact, isLoading } = useContact(params.id as string)
-  const contact = sampleContact
-  const isLoading = false
+  const { data: contact, isLoading } = useContactDetails(params.id as string)
 
   if (isLoading) {
     return <ContactDetailSkeleton />

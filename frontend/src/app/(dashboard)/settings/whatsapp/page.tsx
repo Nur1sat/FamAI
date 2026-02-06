@@ -36,12 +36,14 @@ import {
   useConnectWhatsApp,
   useDisconnectWhatsApp,
   useSyncContacts,
+  useSyncAllWhatsApp,
 } from "@/hooks/use-whatsapp"
 
 export default function WhatsAppSettingsPage() {
   const [showQR, setShowQR] = useState(false)
   const [showDisconnectDialog, setShowDisconnectDialog] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
+  const [isSyncingAll, setIsSyncingAll] = useState(false)
   const [qrCode, setQrCode] = useState<string | null>(null)
   const [qrExpiresAt, setQrExpiresAt] = useState<string | null>(null)
   const [isLoadingQR, setIsLoadingQR] = useState(false)
@@ -51,43 +53,30 @@ export default function WhatsAppSettingsPage() {
   const connectWhatsApp = useConnectWhatsApp()
   const disconnectWhatsApp = useDisconnectWhatsApp()
   const syncContacts = useSyncContacts()
+  const syncAll = useSyncAllWhatsApp()
 
   const isConnected = instance?.status === "connected"
 
-  // Автоматическая проверка статуса подключения после сканирования QR
+  // Когда подключение установлено — прячем QR.
   useEffect(() => {
-    if (showQR && qrCode) {
-      // TODO: Polling статуса подключения
-      // const interval = setInterval(async () => {
-      //   const status = await useWhatsAppStatus()
-      //   if (status.data?.status === 'connected') {
-      //     setShowQR(false)
-      //     setQrCode(null)
-      //     clearInterval(interval)
-      //   }
-      // }, 3000)
-      // return () => clearInterval(interval)
-    }
-  }, [showQR, qrCode])
+    if (!isConnected) return
+    setShowQR(false)
+    setQrCode(null)
+    setQrExpiresAt(null)
+  }, [isConnected])
 
   const handleConnect = async () => {
     setIsLoadingQR(true)
     setShowQR(true)
     
     try {
-      // TODO: Раскомментировать когда backend готов
-      // const response = await connectWhatsApp.mutateAsync()
-      // setQrCode(response.qr_code) // base64 изображение от Evolution API
-      // setQrExpiresAt(response.expires_at)
-      
-      // ⚠️ MOCK: Это НЕ реальный QR-код, только для демонстрации UI
-      // Реальный QR-код будет получен от backend, который интегрирован с Evolution API
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-      setQrCode("https://wa.me/qr/EXAMPLE123")
-      setQrExpiresAt(new Date(Date.now() + 60 * 1000).toISOString()) // 60 секунд
+      const response = await connectWhatsApp.mutateAsync()
+      setQrCode(response.qr_code)
+      setQrExpiresAt(response.expires_at)
     } catch (error) {
-      toast.error("Не удалось получить QR-код")
-      setShowQR(false)
+      toast.error(error instanceof Error ? error.message : "Не удалось получить QR-код")
+      setQrCode(null)
+      setQrExpiresAt(null)
     } finally {
       setIsLoadingQR(false)
     }
@@ -96,34 +85,48 @@ export default function WhatsAppSettingsPage() {
   const handleRefreshQR = async () => {
     setIsLoadingQR(true)
     try {
-      // TODO: Раскомментировать когда backend готов
-      // const response = await connectWhatsApp.mutateAsync()
-      // setQrCode(response.qr_code)
-      // setQrExpiresAt(response.expires_at)
-      
-      // ⚠️ MOCK: Обновление демо QR-кода
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-      setQrCode("https://wa.me/qr/EXAMPLE123")
-      setQrExpiresAt(new Date(Date.now() + 60 * 1000).toISOString())
+      const response = await connectWhatsApp.mutateAsync()
+      setQrCode(response.qr_code)
+      setQrExpiresAt(response.expires_at)
     } catch (error) {
-      toast.error("Не удалось обновить QR-код")
+      toast.error(error instanceof Error ? error.message : "Не удалось обновить QR-код")
     } finally {
       setIsLoadingQR(false)
     }
   }
 
   const handleDisconnect = async () => {
-    // await disconnectWhatsApp.mutateAsync()
-    toast.success("WhatsApp отключён")
-    setShowDisconnectDialog(false)
+    try {
+      await disconnectWhatsApp.mutateAsync()
+      toast.success("WhatsApp отключён")
+      setShowDisconnectDialog(false)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не удалось отключить WhatsApp")
+    }
   }
 
   const handleSync = async () => {
     setIsSyncing(true)
-    // await syncContacts.mutateAsync()
-    await new Promise((r) => setTimeout(r, 2000))
-    toast.success("Контакты синхронизированы")
-    setIsSyncing(false)
+    try {
+      const result = await syncContacts.mutateAsync()
+      toast.success(`Контакты синхронизированы: ${result.synced_count}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не удалось синхронизировать контакты")
+    } finally {
+      setIsSyncing(false)
+    }
+  }
+
+  const handleSyncAll = async () => {
+    setIsSyncingAll(true)
+    try {
+      await syncAll.mutateAsync()
+      toast.success("Запущена синхронизация: контакты + все переписки. Чаты появятся по мере загрузки.")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не удалось запустить синхронизацию")
+    } finally {
+      setIsSyncingAll(false)
+    }
   }
 
   return (
@@ -299,6 +302,19 @@ export default function WhatsAppSettingsPage() {
                     <RefreshCw className="mr-2 size-4" />
                   )}
                   Синхронизировать контакты
+                </Button>
+
+                <Button
+                  className="mt-2 w-full"
+                  onClick={handleSyncAll}
+                  disabled={!isConnected || isSyncingAll}
+                >
+                  {isSyncingAll ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="mr-2 size-4" />
+                  )}
+                  Синхронизировать всё (контакты + переписки)
                 </Button>
               </>
             ) : (

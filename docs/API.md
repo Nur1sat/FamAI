@@ -6,6 +6,8 @@ Production: https://api.famai.example.com/api/v1
 Development: http://localhost:8000/api/v1
 ```
 
+Legacy (compatibility, optional): `http://localhost:8000/api` (e.g. `/api/login`, `/api/register`).
+
 ## Authentication
 
 ### Headers
@@ -1054,6 +1056,73 @@ Query Parameters:
     "qr_code": "data:image/png;base64,...",
     "expires_at": "2026-01-13T10:05:00Z"
   }
+}
+```
+
+### POST /whatsapp/import-contacts
+Импортирует контакты из WhatsApp (через Evolution API) в базу FamAI.
+
+```json
+// Response 200
+{
+  "message": "Import completed",
+  "status": "ok",
+  "imported": 45,
+  "updated": 120,
+  "skipped": 0
+}
+```
+
+### POST /whatsapp/import-history
+Импортирует историю сообщений (прошлые переписки) из базы Evolution в базу FamAI.
+
+```json
+// Request (optional)
+{
+  "days": 365,
+  "max_chats": 0,
+  "max_messages_per_chat": 0
+}
+
+// Response 200
+{
+  "message": "History import completed",
+  "status": "ok",
+  "imported_messages": 1234,
+  "skipped_messages": 10,
+  "touched_chats": 87
+}
+```
+
+### POST /whatsapp/sync-now
+Запускает синхронизацию WhatsApp (контакты + история переписок) в фоне.
+
+```json
+// Request (optional)
+{
+  "days": null,
+  "max_chats": 0,
+  "max_messages_per_chat": 0
+}
+
+// Response 200
+{
+  "status": "scheduled"
+}
+```
+
+---
+
+## Messages
+
+### GET /messages/:id/media
+Возвращает медиа-сообщение (image/audio/video/document) как `data:` URL (base64), получая медиа через Evolution API.
+
+```json
+// Response 200
+{
+  "data_url": "data:image/jpeg;base64,...",
+  "mime_type": "image/jpeg"
 }
 ```
 

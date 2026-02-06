@@ -178,6 +178,7 @@ make test
 - [API документация](docs/API.md)
 - [UI Wireframes](docs/UI_WIREFRAMES.md)
 - [Деплой](docs/DEPLOYMENT.md)
+- [Локальная разработка (без Docker)](docs/LOCAL_DEV.md)
 - [Переменные окружения](docs/ENV_EXAMPLE.md)
 
 ## 🤝 Contributing

@@ -34,6 +34,17 @@ export function QRCodeDisplay({
         setQrImage(qrData)
         return
       }
+
+      // Если это похоже на base64 PNG (часто начинается с iVBOR...), тоже показываем как картинку.
+      // Evolution API может вернуть либо data URL, либо чистый base64.
+      const maybeBase64 =
+        qrData.length > 200 &&
+        !qrData.includes("://") &&
+        (/^[A-Za-z0-9+/=\n\r]+$/.test(qrData) || qrData.startsWith("iVBOR"))
+      if (maybeBase64) {
+        setQrImage(`data:image/png;base64,${qrData.replace(/\s+/g, "")}`)
+        return
+      }
       
       // Иначе генерируем QR-код из строки (для мок-данных)
       QRCode.toDataURL(qrData, {

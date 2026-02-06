@@ -5,7 +5,11 @@ import { useAuthStore } from "@/stores/auth-store"
 import { StatsCards, ActivityFeed, UpcomingEventsWidget, BirthdaysWidget, ColdContactsWidget } from "@/components/dashboard"
 import { useDashboardStats, useDashboardActivities, useColdContacts } from "@/hooks/use-dashboard"
 import { useUpcomingEvents, useBirthdays } from "@/hooks/use-events"
+import { useWhatsAppStatus } from "@/hooks/use-whatsapp"
 import { LoadingSpinner } from "@/components/common"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -16,6 +20,7 @@ export default function DashboardPage() {
   const { contacts: coldContacts, isLoading: coldContactsLoading } = useColdContacts()
   const { data: upcomingEvents, isLoading: eventsLoading } = useUpcomingEvents()
   const { data: birthdays, isLoading: birthdaysLoading } = useBirthdays()
+  const { data: whatsapp } = useWhatsAppStatus()
 
   const isLoading = statsLoading || activitiesLoading || coldContactsLoading || eventsLoading || birthdaysLoading
 
@@ -26,6 +31,8 @@ export default function DashboardPage() {
       </div>
     )
   }
+
+  const showConnectWhatsApp = whatsapp?.status !== "connected"
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -38,6 +45,22 @@ export default function DashboardPage() {
           Вот что происходит сегодня в вашем мире
         </p>
       </div>
+
+      {showConnectWhatsApp && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg">Подключите WhatsApp</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Чтобы видеть реальные сообщения и контакты, подключите WhatsApp через QR.
+            </p>
+            <Button asChild>
+              <Link href="/settings/whatsapp">Подключить</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Stats Cards */}
       <StatsCards 

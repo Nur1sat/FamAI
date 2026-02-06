@@ -928,7 +928,7 @@ services:
     restart: unless-stopped
     environment:
       - NEXT_PUBLIC_API_URL=https://api.famai.example.com
-      - NEXT_PUBLIC_WS_URL=wss://api.famai.example.com/ws
+      - NEXT_PUBLIC_WS_URL=wss://api.famai.example.com/api/v1/ws
     depends_on:
       - backend
     networks:
@@ -1377,7 +1377,7 @@ GOOGLE_CLIENT_SECRET=your-google-client-secret
 
 # Frontend
 NEXT_PUBLIC_API_URL=https://api.famai.example.com
-NEXT_PUBLIC_WS_URL=wss://api.famai.example.com/ws
+NEXT_PUBLIC_WS_URL=wss://api.famai.example.com/api/v1/ws
 ```
 
 ---

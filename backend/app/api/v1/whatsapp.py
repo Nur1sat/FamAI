@@ -2,6 +2,7 @@
 from typing import Optional, Dict, Any
 from datetime import datetime, timezone
 
+import asyncio
 from fastapi import APIRouter, HTTPException, status, Request, BackgroundTasks
 from pydantic import BaseModel
 from loguru import logger
@@ -12,6 +13,8 @@ from app.db.mongodb import get_database
 from app.integrations.whatsapp.client import EvolutionAPIClient
 from app.integrations.whatsapp.webhook import process_webhook
 from app.core.config import settings
+from app.services.whatsapp_history_service import import_history_from_whatsapp
+from app.services.whatsapp_sync_service import sync_contacts_from_whatsapp
 
 router = APIRouter()
 
@@ -24,10 +27,34 @@ class WhatsAppStatus(BaseModel):
     phone_number: Optional[str] = None
 
 
+class WhatsAppStats(BaseModel):
+    """Basic WhatsApp usage stats for UI."""
+    messages_sent_today: int = 0
+    messages_received_today: int = 0
+    total_contacts_synced: int = 0
+    last_sync_at: Optional[datetime] = None
+
+
 class SendMessageRequest(BaseModel):
     """Request to send a WhatsApp message."""
     phone: str
     message: str
+
+
+class ImportHistoryRequest(BaseModel):
+    """Request to import historic WhatsApp messages from Evolution DB."""
+    days: Optional[int] = None
+    # Set to 0 to import all available chats.
+    max_chats: int = 0
+    # Set to 0 to import all available messages per chat (can be very large).
+    max_messages_per_chat: int = 0
+
+
+class SyncNowRequest(BaseModel):
+    """Request to (re)sync contacts + full chat history in background."""
+    days: Optional[int] = None
+    max_chats: int = 0
+    max_messages_per_chat: int = 0
 
 
 async def get_user_instance(user_id: str) -> Optional[dict]:
@@ -86,6 +113,34 @@ async def get_whatsapp_status(current_user: CurrentUser):
         state_response = await client.get_connection_state()
         state = state_response.get("instance", {}).get("state", "disconnected")
 
+        # If already connected, ensure contacts + history import is kicked off at least once.
+        # This covers the common case where the instance is already "open" when the backend restarts
+        # (so we won't receive a fresh connection.update webhook).
+        if state == "open":
+            db = get_database()
+            doc = await db.whatsapp_instances.find_one({"instance_name": instance_name})
+            if isinstance(doc, dict):
+                if not doc.get("last_contacts_sync_at"):
+                    asyncio.create_task(
+                        sync_contacts_from_whatsapp(
+                            user_id=current_user.id,
+                            instance_name=instance_name,
+                            min_interval_minutes=0,
+                        )
+                    )
+                if not doc.get("last_history_import_at"):
+                    asyncio.create_task(
+                        import_history_from_whatsapp(
+                            user_id=current_user.id,
+                            instance_name=instance_name,
+                            days=None,
+                            # Import everything by default in dev; limits can be applied via /import-history if needed.
+                            max_chats=0,
+                            max_messages_per_chat=0,
+                            min_interval_hours=24,
+                        )
+                    )
+
         return WhatsAppStatus(
             connected=state == "open",
             state=state,
@@ -113,6 +168,7 @@ async def get_qr_code(current_user: CurrentUser):
     client = EvolutionAPIClient(instance_name)
 
     try:
+        # Trigger QR generation/connection attempt.
         try:
             result = await client.get_qr_code()
         except httpx.HTTPStatusError as e:
@@ -126,22 +182,115 @@ async def get_qr_code(current_user: CurrentUser):
             else:
                 raise
 
-        qr_code = result.get("qrcode") if isinstance(result, dict) else None
-        if not isinstance(qr_code, dict):
-            qr_code = {}
+        # If Evolution doesn't return QR directly, it usually sends it via webhook.
+        # Poll briefly for the stored QR to appear.
+        db = get_database()
+        qr_value: Optional[str] = None
+        last_error_message: Optional[str] = None
+        for _ in range(20):  # ~10s
+            doc = await db.whatsapp_instances.find_one({"instance_name": instance_name})
+            qr_value = doc.get("last_qr_code") if doc else None
+            last_error_message = doc.get("last_error_message") if doc else None
+            if isinstance(qr_value, str) and qr_value.strip():
+                break
+            await asyncio.sleep(0.5)
+
+        # Fallback: try to extract from direct response (varies by Evolution version).
+        if not (isinstance(qr_value, str) and qr_value.strip()):
+            qr_candidate = None
+            if isinstance(result, dict):
+                qr_candidate = (
+                    result.get("base64")
+                    or result.get("qr_code")
+                    or result.get("qrCode")
+                    or result.get("code")  # Evolution may return the raw QR payload as `code`
+                    or result.get("qrcode")
+                )
+                if isinstance(qr_candidate, dict):
+                    qr_candidate = qr_candidate.get("base64") or qr_candidate.get("code") or qr_candidate.get("qr")
+            if isinstance(qr_candidate, str) and qr_candidate.strip():
+                qr_value = qr_candidate
+
+        if not (isinstance(qr_value, str) and qr_value.strip()):
+            extra = ""
+            if isinstance(last_error_message, str) and last_error_message.strip():
+                extra = f" Last error from Evolution: {last_error_message}"
+            else:
+                # Best-effort diagnostics directly from Evolution (helps when webhooks are not enabled/working).
+                try:
+                    instance_info = await client.get_instance_info()
+                    row: Optional[dict] = None
+                    if isinstance(instance_info, list) and instance_info and isinstance(instance_info[0], dict):
+                        row = instance_info[0]
+                    elif isinstance(instance_info, dict):
+                        row = instance_info
+
+                    if isinstance(row, dict):
+                        reason = row.get("disconnectionReasonCode") or row.get("reason") or row.get("statusReason")
+                        obj = row.get("disconnectionObject") or row.get("disconnection") or row.get("error")
+
+                        details_parts: list[str] = []
+                        if reason is not None:
+                            details_parts.append(f"reason={reason}")
+                        if obj is not None:
+                            txt = str(obj)
+                            if len(txt) > 600:
+                                txt = txt[:600] + "…"
+                            details_parts.append(f"details={txt}")
+
+                        if details_parts:
+                            extra = " Evolution details: " + " ".join(details_parts)
+                except Exception:
+                    pass
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "Evolution API did not provide a QR code. Ensure the Evolution container can connect to WhatsApp and try again."
+                    + extra
+                ),
+            )
 
         return {
-            "qr_code": qr_code.get("base64"),
+            "qr_code": qr_value,
             "pairingCode": result.get("pairingCode") if isinstance(result, dict) else None,
             "instance_name": instance_name,
             "count": result.get("count") if isinstance(result, dict) else None,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.warning(f"Failed to get QR code: {e}")
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to generate QR code",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "WhatsApp QR is unavailable because Evolution API is not reachable. "
+                f"Check EVOLUTION_API_URL ({settings.EVOLUTION_API_URL}) and that Evolution is running."
+            ),
         )
+
+
+@router.get("/stats", response_model=WhatsAppStats)
+async def get_whatsapp_stats(current_user: CurrentUser):
+    """Return lightweight stats used by the frontend WhatsApp settings page."""
+    db = get_database()
+
+    # Best-effort: count contacts that have a whatsapp_id set.
+    total_contacts_synced = await db.contacts.count_documents(
+        {"user_id": current_user.id, "whatsapp_id": {"$ne": None}}
+    )
+
+    # We don't currently track daily message counters; keep zeros until implemented.
+    instance = await get_user_instance(current_user.id)
+    last_sync_at = None
+    if instance:
+        last_sync_at = instance.get("updated_at")
+
+    return WhatsAppStats(
+        messages_sent_today=0,
+        messages_received_today=0,
+        total_contacts_synced=total_contacts_synced,
+        last_sync_at=last_sync_at,
+    )
 
 
 @router.post("/disconnect")
@@ -214,8 +363,8 @@ async def whatsapp_webhook(
     try:
         body = await request.json()
 
-        event_type = body.get("event")
-        instance_name = body.get("instance")
+        event_type = body.get("event") or body.get("eventType") or body.get("type")
+        instance_name = body.get("instance") or body.get("instanceName") or body.get("instance_name")
         data = body
 
         if event_type and instance_name:
@@ -244,55 +393,10 @@ async def import_contacts_from_whatsapp(
         )
 
     instance_name = instance["instance_name"]
-    client = EvolutionAPIClient(instance_name)
-
     try:
-        contacts_data = await client.get_contacts()
-        contacts = contacts_data.get("contacts", [])
-
-        imported_count = 0
-        skipped_count = 0
-
-        from app.models.contact import ContactCreate, Closeness, FamilyStatus
-        from app.services import contact_service
-        from app.db.repositories.contact_repo import contact_repo
-
-        for wa_contact in contacts:
-            phone = wa_contact.get("id", "").split("@")[0]
-            if not phone:
-                continue
-
-            if not phone.startswith("+"):
-                phone = f"+{phone}"
-
-            name = wa_contact.get("name") or wa_contact.get("pushName") or phone
-
-            # Check if contact already exists
-            existing = await contact_repo.find_by_phone(phone, current_user.id)
-            if existing:
-                skipped_count += 1
-                continue
-
-            # Create contact
-            contact_data = ContactCreate(
-                name=name,
-                phone=phone,
-                closeness=Closeness.DISTANT,
-                family_status=FamilyStatus.UNKNOWN,
-            )
-
-            try:
-                await contact_service.create_contact(current_user.id, contact_data)
-                imported_count += 1
-            except Exception as e:
-                logger.error(f"Failed to import contact {phone}: {e}")
-                skipped_count += 1
-
-        return {
-            "message": "Import completed",
-            "imported": imported_count,
-            "skipped": skipped_count,
-        }
+        from app.services.whatsapp_sync_service import sync_contacts_from_whatsapp
+        result = await sync_contacts_from_whatsapp(user_id=current_user.id, instance_name=instance_name, min_interval_minutes=0)
+        return {"message": "Import completed", **result}
 
     except Exception as e:
         logger.error(f"Failed to import contacts: {e}")
@@ -300,3 +404,72 @@ async def import_contacts_from_whatsapp(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to import contacts",
         )
+
+
+@router.post("/import-history")
+async def import_history_from_whatsapp_endpoint(
+    current_user: CurrentUser,
+    request: ImportHistoryRequest,
+):
+    """Import historic WhatsApp messages (past conversations) via Evolution DB."""
+    instance = await get_user_instance(current_user.id)
+
+    if not instance:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="WhatsApp not connected",
+        )
+
+    instance_name = instance["instance_name"]
+
+    try:
+        result = await import_history_from_whatsapp(
+            user_id=current_user.id,
+            instance_name=instance_name,
+            days=request.days,
+            max_chats=request.max_chats,
+            max_messages_per_chat=request.max_messages_per_chat,
+        )
+        return {"message": "History import completed", **result}
+    except Exception as e:
+        logger.error(f"Failed to import history: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to import history",
+        )
+
+
+@router.post("/sync-now")
+async def sync_now(
+    current_user: CurrentUser,
+    request: SyncNowRequest,
+    background_tasks: BackgroundTasks,
+):
+    """Kick off a full WhatsApp sync (contacts + historic messages) in the background."""
+    instance = await get_user_instance(current_user.id)
+    if not instance:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="WhatsApp not connected",
+        )
+
+    instance_name = instance["instance_name"]
+
+    # Run sequentially (contacts first, then history import).
+    background_tasks.add_task(
+        sync_contacts_from_whatsapp,
+        user_id=current_user.id,
+        instance_name=instance_name,
+        min_interval_minutes=0,
+    )
+    background_tasks.add_task(
+        import_history_from_whatsapp,
+        user_id=current_user.id,
+        instance_name=instance_name,
+        days=request.days,
+        max_chats=request.max_chats,
+        max_messages_per_chat=request.max_messages_per_chat,
+        min_interval_hours=0,
+    )
+
+    return {"status": "scheduled"}

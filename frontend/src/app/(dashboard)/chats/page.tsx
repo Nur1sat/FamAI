@@ -1,130 +1,36 @@
 "use client"
 
-import { MessageSquare } from "lucide-react"
-
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ChatListItemCard } from "@/components/chats/chat-list-item"
 import { ChatSearch } from "@/components/chats/chat-search"
 import { useChatStore } from "@/stores/chat-store"
 import { EmptyMessages } from "@/components/common"
-import type { ChatListItem } from "@/types"
-
-// Sample chats for development
-const sampleChats: ChatListItem[] = [
-  {
-    id: "1",
-    contact_id: "c1",
-    contact_name: "Мама",
-    contact_phone: "+77771111111",
-    last_message_text: "Как дела, сынок? Что делаешь?",
-    last_message_time: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
-    last_message_is_from_me: false,
-    unread_count: 2,
-    is_pinned: true,
-    is_muted: false,
-  },
-  {
-    id: "2",
-    contact_id: "c2",
-    contact_name: "Арман Казыбек",
-    contact_phone: "+77772222222",
-    last_message_text: "Отчёт готов, отправляю через час",
-    last_message_time: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-    last_message_is_from_me: true,
-    unread_count: 0,
-    is_pinned: false,
-    is_muted: false,
-  },
-  {
-    id: "3",
-    contact_id: "c3",
-    contact_name: "Алия",
-    contact_phone: "+77773333333",
-    last_message_text: "Спасибо за помощь! 🙏",
-    last_message_time: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    last_message_is_from_me: false,
-    unread_count: 1,
-    is_pinned: false,
-    is_muted: false,
-  },
-  {
-    id: "4",
-    contact_id: "c4",
-    contact_name: "Данияр",
-    contact_phone: "+77774444444",
-    last_message_text: "Увидимся в субботу на игре",
-    last_message_time: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
-    last_message_is_from_me: true,
-    unread_count: 0,
-    is_pinned: false,
-    is_muted: true,
-  },
-  {
-    id: "5",
-    contact_id: "c5",
-    contact_name: "Работа - HR",
-    contact_phone: "+77775555555",
-    last_message_text: "Документы получены, спасибо",
-    last_message_time: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-    last_message_is_from_me: true,
-    unread_count: 0,
-    is_pinned: false,
-    is_muted: false,
-  },
-  {
-    id: "6",
-    contact_id: "c6",
-    contact_name: "Сервис",
-    contact_phone: "+77776666666",
-    last_message_text: "Ваш заказ готов к выдаче",
-    last_message_time: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-    last_message_is_from_me: false,
-    unread_count: 1,
-    is_pinned: false,
-    is_muted: false,
-  },
-]
+import { useChats, useMuteChat, usePinChat } from "@/hooks/use-chats"
 
 export default function ChatsPage() {
   const filters = useChatStore((s) => s.filters)
   const activeChatId = useChatStore((s) => s.activeChatId)
 
-  // TODO: Use real API
-  // const { data: chats, isLoading } = useChats(filters)
+  const { data: chats, isLoading, error } = useChats(filters)
+  const pinChat = usePinChat()
+  const muteChat = useMuteChat()
 
-  const filteredChats = sampleChats
-    .filter((chat) => {
-      if (filters.search) {
-        const search = filters.search.toLowerCase()
-        // FIX: Добавлена проверка на существование contact_name через (chat.contact_name || '')
-        if (
-          !(chat.contact_name || '').toLowerCase().includes(search) &&
-          !(chat.last_message_text || '').toLowerCase().includes(search)
-        ) {
-          return false
-        }
-      }
-      if (filters.unread_only && chat.unread_count === 0) return false
-      return true
-    })
-    .sort((a, b) => {
-      // Pinned chats first
-      if (a.is_pinned && !b.is_pinned) return -1
-      if (!a.is_pinned && b.is_pinned) return 1
-      // Then by last message time
-      return new Date(b.last_message_time || 0).getTime() - new Date(a.last_message_time || 0).getTime()
-    })
+  const filteredChats = (chats ?? []).sort((a, b) => {
+    if (a.is_pinned && !b.is_pinned) return -1
+    if (!a.is_pinned && b.is_pinned) return 1
+    return new Date(b.last_message_time || 0).getTime() - new Date(a.last_message_time || 0).getTime()
+  })
 
   const handlePin = (id: string, pinned: boolean) => {
-    // pinChat.mutate({ chatId: id, pinned })
+    pinChat.mutate({ chatId: id, pinned })
   }
 
   const handleMute = (id: string, muted: boolean) => {
-    // muteChat.mutate({ chatId: id, muted })
+    muteChat.mutate({ chatId: id, muted })
   }
 
   const handleArchive = (id: string, archived: boolean) => {
-    // archiveChat.mutate({ chatId: id, archived })
+    // Not implemented in backend yet.
   }
 
   return (
@@ -133,7 +39,11 @@ export default function ChatsPage() {
       <ChatSearch />
 
       {/* Chats List */}
-      {filteredChats.length === 0 ? (
+      {isLoading ? (
+        <div className="p-4 text-sm text-muted-foreground">Загрузка…</div>
+      ) : error ? (
+        <div className="p-4 text-sm text-destructive">{error.message}</div>
+      ) : filteredChats.length === 0 ? (
         <EmptyMessages />
       ) : (
         <ScrollArea className="flex-1">

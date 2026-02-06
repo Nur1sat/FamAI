@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { useWebSocket, type WSEvent } from "@/lib/websocket"
 import { useAuthStore } from "@/stores/auth-store"
 import { useChatStore } from "@/stores/chat-store"
+import type { AISuggestion } from "@/types"
 
 const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000/ws"
 
@@ -64,10 +65,11 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
 
       case "ai.suggestion":
         if (payload.suggestions) {
+          const suggestions = payload.suggestions as AISuggestion[]
           setAISuggestions(
-            payload.suggestions.map((s) => ({
+            suggestions.map((s) => ({
               ...s,
-              style: "default",
+              style: s.style || "default",
             }))
           )
         }

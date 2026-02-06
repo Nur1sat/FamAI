@@ -71,15 +71,7 @@ const DEMO_FEATURES: FeatureToggle[] = [
 const DEMO_SOS: SOSSettings = {
   enabled: true,
   code_word: 'красный',
-  contacts: [
-    {
-      contact_id: 'c1',
-      name: 'Мама',
-      phone: '+7 777 111 2222',
-      notify_sms: true,
-      notify_call: true,
-    },
-  ],
+  contacts: [],
   actions: [
     { type: 'sms', enabled: true },
     { type: 'call', enabled: true },

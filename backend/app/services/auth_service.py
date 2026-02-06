@@ -101,13 +101,16 @@ async def create_user(user_data: UserCreate) -> dict:
         "_id": user_id,
         "email": user_data.email,
         "name": user_data.name,
-        "phone": user_data.phone,
         "hashed_password": hash_password(user_data.password),
         "avatar": None,
         "is_active": True,
         "created_at": now,
         "updated_at": now,
     }
+
+    # Only set phone field if provided; this avoids unique-index collisions on `phone: null`.
+    if user_data.phone:
+        user_doc["phone"] = user_data.phone
 
     await db.users.insert_one(user_doc)
     return user_doc

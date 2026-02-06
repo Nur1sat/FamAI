@@ -31,7 +31,7 @@ export default function TaskDetailPage() {
   }
 
   const handleStatusChange = async (status: EditableTaskStatus) => {
-    await updateTask.updateTask(task.id, { status })
+    await updateTask.mutateAsync({ id: task.id, data: { status } as TaskUpdate })
   }
 
   const handleEdit = () => {
@@ -40,7 +40,7 @@ export default function TaskDetailPage() {
 
   const handleDelete = async () => {
     if (confirm(`Удалить задачу "${task.title}"?`)) {
-      await deleteTask.mutate(task.id)
+      await deleteTask.mutateAsync(task.id)
       router.push("/tasks")
     }
   }

@@ -180,18 +180,30 @@ class EvolutionAPIClient:
         }
         return await self._request("POST", f"/message/sendWhatsAppAudio/{self.instance_name}", data)
 
+    async def find_contacts(self, body: Optional[Dict[str, Any]] = None) -> Any:
+        """Find contacts stored by Evolution (saved WhatsApp roster / chats)."""
+        return await self._request("POST", f"/chat/findContacts/{self.instance_name}", data=body or {})
+
+    async def find_chats(self, body: Optional[Dict[str, Any]] = None) -> Any:
+        """Find chats stored by Evolution (includes groups and 1:1)."""
+        return await self._request("POST", f"/chat/findChats/{self.instance_name}", data=body or {})
+
+    async def find_messages(self, body: Dict[str, Any]) -> Any:
+        """Find messages stored by Evolution (historic database)."""
+        return await self._request("POST", f"/chat/findMessages/{self.instance_name}", data=body)
+
     async def get_contacts(self) -> Dict[str, Any]:
-        """Get all contacts from WhatsApp."""
-        return await self._request("GET", f"/chat/fetchContacts/{self.instance_name}")
+        """Get all contacts from WhatsApp (Evolution v2.3+ uses findContacts POST)."""
+        return await self.find_contacts({})
 
     async def get_profile_picture(self, phone: str) -> Optional[str]:
         """Get profile picture URL for a phone number."""
         phone = phone.lstrip("+")
         try:
             result = await self._request(
-                "GET",
+                "POST",
                 f"/chat/fetchProfilePictureUrl/{self.instance_name}",
-                params={"number": phone},
+                data={"number": phone},
             )
             return result.get("profilePictureUrl")
         except Exception:
@@ -202,9 +214,9 @@ class EvolutionAPIClient:
         phone = phone.lstrip("+")
         try:
             result = await self._request(
-                "GET",
+                "POST",
                 f"/chat/whatsappNumbers/{self.instance_name}",
-                params={"numbers": [phone]},
+                data={"numbers": [phone]},
             )
             numbers = result.get("numbers", [])
             return len(numbers) > 0 and numbers[0].get("exists", False)
@@ -217,6 +229,22 @@ class EvolutionAPIClient:
             "readMessages": [{"id": message_id}],
         }
         return await self._request("POST", f"/chat/markMessageAsRead/{self.instance_name}", data)
+
+    async def get_base64_from_media_message(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Resolve a media message to base64 via Evolution.
+
+        Evolution expects a WhatsApp message-like payload. Different versions are a bit loose,
+        so try a couple common shapes.
+        """
+        if not isinstance(payload, dict) or not payload:
+            raise ValueError("payload must be a non-empty dict")
+
+        endpoint = f"/chat/getBase64FromMediaMessage/{self.instance_name}"
+        try:
+            return await self._request("POST", endpoint, data=payload)
+        except Exception:
+            # Some deployments wrap under {"message": ...}
+            return await self._request("POST", endpoint, data={"message": payload})
 
 
 # Singleton instance

@@ -1,8 +1,10 @@
 "use client"
 
+import { useEffect, useMemo, useState } from "react"
 import { Check, CheckCheck, Clock, AlertCircle, Bot, Reply } from "lucide-react"
 
 import { cn, formatTime } from "@/lib/utils"
+import { api } from "@/lib/api"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -32,6 +34,33 @@ export function MessageBubble({
   onCopy,
 }: MessageBubbleProps) {
   const isFromMe = message.is_from_me
+  const messageType = message.type || "text"
+
+  const shouldFetchMedia = useMemo(() => {
+    return messageType === "image" || messageType === "audio" || messageType === "video" || messageType === "document"
+  }, [messageType])
+
+  const [mediaUrl, setMediaUrl] = useState<string | null>(null)
+  const [mediaError, setMediaError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    if (!shouldFetchMedia) return
+
+    setMediaError(null)
+    setMediaUrl(null)
+
+    ;(async () => {
+      const res = await api.get<{ data_url: string; mime_type?: string | null }>(`/messages/${message.id}/media`)
+      if (cancelled) return
+      if (res.success) setMediaUrl(res.data.data_url)
+      else setMediaError(res.error.message)
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [message.id, shouldFetchMedia])
 
   return (
     <ContextMenu>
@@ -76,8 +105,71 @@ export function MessageBubble({
               </div>
             )}
 
-            {/* Message text */}
-            <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+            {/* Message content */}
+            {messageType === "image" && (
+              <div className="space-y-2">
+                {mediaUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={mediaUrl} alt="Image" className="max-h-80 w-auto rounded-lg" />
+                ) : (
+                  <p className="text-sm">{mediaError ? `Media error: ${mediaError}` : "Loading image..."}</p>
+                )}
+                {message.text && message.text !== "[Image]" && (
+                  <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+                )}
+              </div>
+            )}
+
+            {messageType === "audio" && (
+              <div className="space-y-2">
+                {mediaUrl ? (
+                  <audio controls src={mediaUrl} className="w-full" />
+                ) : (
+                  <p className="text-sm">{mediaError ? `Media error: ${mediaError}` : "Loading audio..."}</p>
+                )}
+                {message.text && message.text !== "[Voice message]" && (
+                  <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+                )}
+              </div>
+            )}
+
+            {messageType === "video" && (
+              <div className="space-y-2">
+                {mediaUrl ? (
+                  <video controls src={mediaUrl} className="max-h-80 w-full rounded-lg" />
+                ) : (
+                  <p className="text-sm">{mediaError ? `Media error: ${mediaError}` : "Loading video..."}</p>
+                )}
+                {message.text && message.text !== "[Video]" && (
+                  <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+                )}
+              </div>
+            )}
+
+            {messageType === "document" && (
+              <div className="space-y-2">
+                {mediaUrl ? (
+                  <a
+                    href={mediaUrl}
+                    className={cn(
+                      "inline-flex items-center rounded-md px-3 py-2 text-sm underline underline-offset-2",
+                      isFromMe ? "text-primary-foreground" : "text-foreground"
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {message.media?.file_name || "Download document"}
+                  </a>
+                ) : (
+                  <p className="text-sm">{mediaError ? `Media error: ${mediaError}` : "Loading document..."}</p>
+                )}
+                {message.text && message.text !== "[Document]" && (
+                  <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+                )}
+              </div>
+            )}
+
+            {messageType === "text" && <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>}
 
             {/* Meta info */}
             <div

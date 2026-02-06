@@ -1,168 +1,160 @@
 'use client'
 
-import { useState, useCallback } from 'react'
-import type {
-  Event,
-  EventCreate,
-  EventUpdate,
-  UpcomingEventsData,
-  UpcomingBirthday,
-} from '@/types'
+import { useMemo } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-// TODO: Заменить на реальные API вызовы с React Query когда будет backend
+import { api } from '@/lib/api'
+import type { Event, EventCreate, EventType, UpcomingBirthday, UpcomingEvent, UpcomingEventsData } from '@/types'
 
-// Временный хук для работы с событиями
-// После интеграции с backend заменить на React Query
+type BackendEventType = 'birthday' | 'meeting' | 'reminder' | 'call' | 'custom'
 
-interface UseEventsOptions {
-  startDate?: Date
-  endDate?: Date
+interface BackendEvent {
+  id: string
+  user_id: string
+  title: string
+  description?: string | null
+  event_type: BackendEventType
+  start_date: string
+  end_date?: string | null
+  all_day: boolean
+  contact_ids: string[]
+  contact_names: string[]
 }
 
-interface UseEventsReturn {
-  events: Event[]
-  isLoading: boolean
-  error: Error | null
-  refetch: () => void
+interface BackendEventListResponse {
+  items: BackendEvent[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
 }
 
-export function useEvents(options?: UseEventsOptions): UseEventsReturn {
-  // TODO: Fetch from API
-  const mockEvents: Event[] = [
-    {
-      id: '1',
-      user_id: '1',
-      type: 'meeting',
-      title: 'Встреча с клиентом',
-      description: 'Обсуждение проекта',
-      date: new Date().toISOString(),
-      time: '14:00',
-      is_recurring: false,
-      reminders: [],
-      created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      updated_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: '2',
-      user_id: '1',
-      contact_id: 'c2',
-      type: 'birthday',
-      title: 'День рождения Саши',
-      date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      is_recurring: true,
-      recurrence: { frequency: 'yearly', interval: 1 },
-      reminders: [{ days_before: 7, sent: false }],
-      created_at: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-      updated_at: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: '3',
-      user_id: '1',
-      type: 'reminder',
-      title: 'Дедлайн проекта',
-      description: 'Сдать финальную версию',
-      date: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
-      time: '18:00',
-      is_recurring: false,
-      reminders: [{ days_before: 1, sent: false }, { hours_before: 2, sent: false }],
-      created_at: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-      updated_at: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: '4',
-      user_id: '1',
-      contact_id: 'c1',
-      type: 'birthday',
-      title: 'День рождения Мамы',
-      date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-      is_recurring: true,
-      recurrence: { frequency: 'yearly', interval: 1 },
-      reminders: [{ days_before: 14, sent: false }],
-      gift_suggestions: [
-        { name: 'Букет цветов', price_range: '2000-5000', reason: 'Классический подарок' },
-      ],
-      created_at: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
-      updated_at: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-  ]
+interface BackendBirthday {
+  contact_id: string
+  contact_name: string
+  contact_avatar?: string | null
+  birthday_date: string
+  age?: number | null
+  days_until: number
+}
 
-  // Фильтрация по датам, если указаны
-  let filteredEvents = mockEvents
-  if (options?.startDate || options?.endDate) {
-    filteredEvents = mockEvents.filter((event) => {
-      const eventDate = new Date(event.date)
-      if (options.startDate && eventDate < options.startDate) return false
-      if (options.endDate && eventDate > options.endDate) return false
-      return true
-    })
+function mapEventType(t: BackendEventType): EventType {
+  if (t === 'call') return 'meeting'
+  return t
+}
+
+function toFrontendEvent(e: BackendEvent): Event {
+  const date = new Date(e.start_date)
+  const time = e.all_day ? undefined : date.toISOString().slice(11, 16)
+  return {
+    id: e.id,
+    user_id: e.user_id,
+    contact_id: e.contact_ids?.[0],
+    type: mapEventType(e.event_type),
+    title: e.title,
+    description: e.description || undefined,
+    date: e.start_date,
+    time,
+    is_recurring: false,
+    reminders: [],
+    created_at: e.start_date,
+    updated_at: e.start_date,
   }
-
-  const [events] = useState<Event[]>(filteredEvents)
-  const [isLoading] = useState(false)
-  const [error] = useState<Error | null>(null)
-
-  const refetch = useCallback(() => {
-    // TODO: Fetch from API
-    console.log('Fetching events...', options)
-  }, [options])
-
-  return { events, isLoading, error, refetch }
 }
 
-export function useEvent(id: string) {
-  const [event, setEvent] = useState<Event | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<Error | null>(null)
+export function useEvents(options?: { startDate?: Date; endDate?: Date }) {
+  const start = options?.startDate?.toISOString()
+  const end = options?.endDate?.toISOString()
+  const query = useQuery({
+    queryKey: ['events', start, end],
+    queryFn: async () => {
+      const params = new URLSearchParams()
+      if (start) params.set('start_date', start)
+      if (end) params.set('end_date', end)
+      const result = await api.get<BackendEventListResponse>(`/events?${params.toString()}`)
+      if (!result.success) throw new Error(result.error.message)
+      return result.data.items.map(toFrontendEvent)
+    },
+    enabled: api.isAuthenticated(),
+  })
 
-  return { event, isLoading, error }
+  return {
+    events: query.data || [],
+    isLoading: query.isLoading,
+    error: (query.error as Error | null) || null,
+    refetch: () => void query.refetch(),
+  }
 }
 
 export function useCreateEvent() {
-  const [isLoading, setIsLoading] = useState(false)
-
-  const mutate = useCallback(async (data: EventCreate) => {
-    setIsLoading(true)
-    try {
-      // TODO: POST to API
-      console.log('Creating event:', data)
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-
-  return { mutate, isLoading }
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: EventCreate) => {
+      // Map frontend -> backend
+      const startDate = new Date(data.date)
+      if (data.time) {
+        const [hh, mm] = data.time.split(':').map((v) => Number(v))
+        if (!Number.isNaN(hh) && !Number.isNaN(mm)) {
+          startDate.setHours(hh, mm, 0, 0)
+        }
+      }
+      const payload = {
+        title: data.title,
+        description: data.description,
+        event_type: data.type,
+        start_date: startDate.toISOString(),
+        all_day: !data.time,
+        contact_ids: data.contact_ids || [],
+      }
+      const result = await api.post<BackendEvent>('/events', payload)
+      if (!result.success) throw new Error(result.error.message)
+      return toFrontendEvent(result.data)
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['events'] })
+    },
+  })
 }
 
 export function useUpdateEvent() {
-  const [isLoading, setIsLoading] = useState(false)
-
-  const mutate = useCallback(async (id: string, data: EventUpdate) => {
-    setIsLoading(true)
-    try {
-      // TODO: PUT to API
-      console.log('Updating event:', id, data)
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-
-  return { mutate, isLoading }
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: EventCreate }) => {
+      const startDate = new Date(data.date)
+      if (data.time) {
+        const [hh, mm] = data.time.split(':').map((v) => Number(v))
+        if (!Number.isNaN(hh) && !Number.isNaN(mm)) startDate.setHours(hh, mm, 0, 0)
+      }
+      const payload = {
+        title: data.title,
+        description: data.description,
+        event_type: data.type,
+        start_date: startDate.toISOString(),
+        all_day: !data.time,
+        contact_ids: data.contact_ids || [],
+      }
+      const result = await api.put<BackendEvent>(`/events/${id}`, payload)
+      if (!result.success) throw new Error(result.error.message)
+      return toFrontendEvent(result.data)
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['events'] })
+    },
+  })
 }
 
 export function useDeleteEvent() {
-  const [isLoading, setIsLoading] = useState(false)
-
-  const mutate = useCallback(async (id: string) => {
-    setIsLoading(true)
-    try {
-      // TODO: DELETE from API
-      console.log('Deleting event:', id)
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-
-  return { mutate, isLoading }
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const result = await api.delete<void>(`/events/${id}`)
+      if (!result.success) throw new Error(result.error.message)
+      return true
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['events'] })
+    },
+  })
 }
 
 export function useUpcomingEvents(): {
@@ -170,47 +162,57 @@ export function useUpcomingEvents(): {
   isLoading: boolean
   error: Error | null
 } {
-  // TODO: Fetch from API
-  const mockData: UpcomingEventsData = {
-    today: [
-      {
-        id: '1',
-        type: 'meeting',
-        title: 'Встреча с клиентом',
-        date: new Date().toISOString(),
-        time: '14:00',
-        contact: {
-          id: 'c1',
-          name: 'Арман Казыбек',
-        },
-      },
-    ],
-    tomorrow: [
-      {
-        id: '2',
-        type: 'birthday',
-        title: 'День рождения Саши',
-        date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        contact: {
-          id: 'c2',
-          name: 'Саша',
-        },
-      },
-    ],
-    this_week: [
-      {
-        id: '3',
-        type: 'reminder',
-        title: 'Дедлайн проекта',
-        date: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
-      },
-    ],
-  }
-  
+  const query = useQuery({
+    queryKey: ['events', 'upcoming'],
+    queryFn: async () => {
+      const result = await api.get<BackendEvent[]>('/events/upcoming?days=14&limit=50')
+      if (!result.success) throw new Error(result.error.message)
+      return result.data
+    },
+    enabled: api.isAuthenticated(),
+  })
+
+  const data = useMemo(() => {
+    if (!query.data) return null
+    const today = new Date()
+    const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+    const startOfTomorrow = new Date(startOfToday.getTime() + 24 * 60 * 60 * 1000)
+    const startOfNextWeek = new Date(startOfToday.getTime() + 7 * 24 * 60 * 60 * 1000)
+
+    const mapped: UpcomingEvent[] = query.data.map((e) => {
+      const dt = new Date(e.start_date)
+      const time = e.all_day ? undefined : dt.toISOString().slice(11, 16)
+      return {
+        id: e.id,
+        type: mapEventType(e.event_type),
+        title: e.title,
+        date: e.start_date,
+        time,
+        contact:
+          e.contact_ids?.[0] || e.contact_names?.[0]
+            ? {
+                id: e.contact_ids?.[0] || '',
+                name: e.contact_names?.[0] || 'Контакт',
+              }
+            : undefined,
+      }
+    })
+
+    const buckets: UpcomingEventsData = { today: [], tomorrow: [], this_week: [] }
+    for (const e of mapped) {
+      const dt = new Date(e.date)
+      if (dt >= startOfToday && dt < startOfTomorrow) buckets.today.push(e)
+      else if (dt >= startOfTomorrow && dt < new Date(startOfTomorrow.getTime() + 24 * 60 * 60 * 1000))
+        buckets.tomorrow.push(e)
+      else if (dt >= startOfToday && dt < startOfNextWeek) buckets.this_week.push(e)
+    }
+    return buckets
+  }, [query.data])
+
   return {
-    data: mockData,
-    isLoading: false,
-    error: null,
+    data,
+    isLoading: query.isLoading,
+    error: (query.error as Error | null) || null,
   }
 }
 
@@ -219,27 +221,31 @@ export function useBirthdays(): {
   isLoading: boolean
   error: Error | null
 } {
-  // TODO: Fetch from API
-  const mockData: UpcomingBirthday[] = [
-    {
-      contact_id: 'c1',
-      name: 'Мама',
-      birthday: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-      days_until: 3,
-      age_will_be: 55,
+  const query = useQuery({
+    queryKey: ['events', 'birthdays'],
+    queryFn: async () => {
+      const result = await api.get<BackendBirthday[]>('/events/birthdays?days=60')
+      if (!result.success) throw new Error(result.error.message)
+      return result.data
     },
-    {
-      contact_id: 'c2',
-      name: 'Саша',
-      birthday: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(),
-      days_until: 1,
-      age_will_be: 25,
-    },
-  ]
-  
+    enabled: api.isAuthenticated(),
+  })
+
+  const data = useMemo(() => {
+    if (!query.data) return []
+    return query.data.map((b) => ({
+      contact_id: b.contact_id,
+      name: b.contact_name,
+      avatar_url: b.contact_avatar || undefined,
+      birthday: new Date(b.birthday_date).toISOString(),
+      days_until: b.days_until,
+      age_will_be: b.age ?? undefined,
+    }))
+  }, [query.data])
+
   return {
-    data: mockData,
-    isLoading: false,
-    error: null,
+    data,
+    isLoading: query.isLoading,
+    error: (query.error as Error | null) || null,
   }
 }
